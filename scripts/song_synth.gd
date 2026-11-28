@@ -29,8 +29,11 @@ static func build_song(bpm: float) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = MIX_RATE
 	wav.stereo = false
-	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	wav.data = bytes
+	# Endless: the intro plays once, then everything after it loops forever.
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = Chart.INTRO_BARS * bar_samples
+	wav.loop_end = bar * bar_samples
 	return wav
 
 

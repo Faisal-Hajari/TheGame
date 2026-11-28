@@ -6,6 +6,9 @@ extends Node2D
 const FADE_IN: float = 0.12
 const POP_TIME: float = 0.2
 
+## Seconds a missed target takes to fall off the bottom of the screen.
+@export var miss_fall_time: float = 0.7
+
 var hit_time: float = 0.0
 var kind: RunState.Kind = RunState.Kind.TRAVEL
 var radius: float = 44.0
@@ -63,8 +66,15 @@ func finish(hit: bool) -> void:
 		tween.tween_property(self, "scale", Vector2(1.45, 1.45), 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		tween.tween_property(self, "modulate:a", 0.0, 0.15)
 	else:
-		tween.tween_property(self, "scale", Vector2(0.75, 0.75), 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(self, "modulate", Color(0.5, 0.5, 0.6, 0.0), 0.3)
+		# A miss drops off the screen: a little hop, then gravity, a spin and a grey-out.
+		var side: float = -1.0 if randf() < 0.5 else 1.0
+		var drop_y: float = 760.0 - position.y + radius * 2.0
+		tween.tween_property(self, "position:y", position.y - 18.0, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(self, "position:y", position.y + drop_y, miss_fall_time).set_delay(0.12) \
+				.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(self, "position:x", position.x + side * 60.0, miss_fall_time + 0.12)
+		tween.tween_property(self, "rotation", side * 1.6, miss_fall_time + 0.12).set_ease(Tween.EASE_IN)
+		tween.tween_property(self, "modulate", Color(0.55, 0.5, 0.65, 0.85), 0.15)
 	tween.chain().tween_callback(queue_free)
 
 

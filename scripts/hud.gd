@@ -12,6 +12,8 @@ var _t: float = 0.0
 var _stats_seen: bool = false
 var _score: int = 0
 var _combo: int = 0
+var _distance: int = 0
+var _distance_pop: float = 0.0
 var _hp: int = 0
 var _max_hp: int = 0
 var _score_pop: float = 0.0
@@ -49,6 +51,13 @@ func show_result(won: bool, title: String, lines: PackedStringArray) -> void:
 	queue_redraw()
 
 
+## Steps travelled on the endless road; shown under the score.
+func set_distance(steps: int) -> void:
+	if steps != _distance and _stats_seen:
+		_distance_pop = 1.0
+	_distance = steps
+
+
 ## Called every frame while running; changes trigger bounces.
 func set_stats(score: int, combo: int, hp: int, max_hp: int) -> void:
 	if max_hp != _max_hp:
@@ -80,6 +89,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	var step: float = delta * POP_DECAY
 	_score_pop = maxf(0.0, _score_pop - step)
+	_distance_pop = maxf(0.0, _distance_pop - step)
 	_combo_pop = maxf(0.0, _combo_pop - step)
 	for i: int in _heart_pop.size():
 		_heart_pop[i] = maxf(0.0, _heart_pop[i] - step)
@@ -157,6 +167,9 @@ func _draw_run() -> void:
 	var sp: float = _score_pop * _score_pop
 	_ltext(28.0, 22.0, "SCORE", 15, Toon.highlight(Toon.PLUM_LIGHT, 0.45))
 	_ltext(28.0, 58.0, str(_score), 38, Toon.CREAM, 1.0 + 0.18 * sp)
+	var dp: float = _distance_pop * _distance_pop
+	_ltext(200.0, 22.0, "DISTANCE", 15, Toon.highlight(Toon.PLUM_LIGHT, 0.45))
+	_ltext(200.0, 58.0, "%d" % _distance, 38, Toon.SKY_BLUE, 1.0 + 0.15 * dp)
 	if _combo >= 2:
 		var tier: int = _combo / 10
 		var size: int = mini(30 + tier * 3, 40)
@@ -215,7 +228,8 @@ func _draw_title() -> void:
 		NoteTarget.draw_icon(self, Vector2(330.0, y), kind, 30.0)
 		_ltext(382.0, y + 9.0, rows[i][1] as String, 30, NoteTarget.color_for(kind))
 		_ltext(512.0, y + 9.0, rows[i][2] as String, 26, Toon.CREAM)
-	_ctext(cx, 604.0, "Two at once? Pick one: attack and take the hit, or block.", 24, Toon.SKY_BLUE)
+	_ctext(cx, 594.0, "Two at once? Pick one. Attack and you take the hit (unless it finishes", 22, Toon.SKY_BLUE)
+	_ctext(cx, 620.0, "the enemy), or block. Missed targets fall away. How far can you go?", 22, Toon.SKY_BLUE)
 	_draw_pulse(684.0, "Click to start")
 
 

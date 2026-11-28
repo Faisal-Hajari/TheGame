@@ -44,8 +44,8 @@ const COL_HURT := Color("ff6a6a")
 @export var fight_gap_steps: float = 4.0
 ## How far an enemy lunges when it hits the hero (px); it should touch, not cover.
 @export var enemy_lunge_distance: float = 30.0
-## Banner post stands this far past the last step so the hero does not hide it.
-@export var goal_offset: float = 84.0
+## Steps of road shown by the look-ahead bar at the top of the strip.
+@export var progress_span: int = 32
 
 var _state: RunState
 var _tuning: BeatTuning
@@ -105,27 +105,43 @@ func reset(state: RunState, tuning: BeatTuning) -> void:
 	_fight_t = 0.0
 	_flash_t = 0.0
 	_shake_off = Vector2.ZERO
-	var n: int = tuning.enemy_steps.size()
 	_enemy_x.clear()
-	_enemy_from = _filled_float(n)
-	_enemy_to = _filled_float(n)
-	_enemy_hop_t = _filled_float(n)
-	_enemy_flash = _filled_float(n)
-	_enemy_wiggle = _filled_float(n)
-	_enemy_alert = _filled_float(n)
-	_enemy_lunge = _filled_float(n)
-	_enemy_dying = _filled_float(n)
+	_enemy_from.clear()
+	_enemy_to.clear()
+	_enemy_hop_t.clear()
+	_enemy_flash.clear()
+	_enemy_wiggle.clear()
+	_enemy_alert.clear()
+	_enemy_lunge.clear()
+	_enemy_dying.clear()
 	_enemy_hp_shown.clear()
 	_enemy_gone.clear()
-	for i: int in n:
-		var px: float = float(state.enemy_pos[i]) * tuning.step_px
-		_enemy_x.append(px)
-		_enemy_from[i] = px
-		_enemy_to[i] = px
-		_enemy_hop_t[i] = 1.0
-		_enemy_hp_shown.append(state.enemy_hp[i])
-		_enemy_gone.append(not state.is_enemy_alive(i))
+	for i: int in state.enemy_pos.size():
+		_add_enemy(i)
 	queue_redraw()
+
+
+## A new enemy appeared on the endless road ahead.
+func on_enemy_spawned(enemy: int) -> void:
+	if not _ready_to_draw:
+		return
+	while _enemy_x.size() <= enemy and _enemy_x.size() < _state.enemy_pos.size():
+		_add_enemy(_enemy_x.size())
+
+
+func _add_enemy(i: int) -> void:
+	var px: float = float(_state.enemy_pos[i]) * _tuning.step_px
+	_enemy_x.append(px)
+	_enemy_from.append(px)
+	_enemy_to.append(px)
+	_enemy_hop_t.append(1.0)
+	_enemy_flash.append(0.0)
+	_enemy_wiggle.append(0.0)
+	_enemy_alert.append(0.0)
+	_enemy_lunge.append(0.0)
+	_enemy_dying.append(0.0)
+	_enemy_hp_shown.append(_state.enemy_hp[i])
+	_enemy_gone.append(not _state.is_enemy_alive(i))
 
 
 ## Called every frame with the song clock; drives the beat bob.
@@ -139,8 +155,6 @@ func on_stepped(step: int) -> void:
 	_move_from = _hero_x
 	_move_to = float(step) * _tuning.step_px
 	_move_t = 0.0
-	if step >= _tuning.path_length:
-		_won_pulse = 1.0
 
 
 func on_enemy_moved(enemy: int, pos: int) -> void:
@@ -173,6 +187,7 @@ func on_enemy_defeated(enemy: int) -> void:
 	_enemy_hp_shown[enemy] = 0
 	_enemy_dying[enemy] = 0.0001
 	_hero_lunge = 1.0
+	_won_pulse = 1.0   # hero beams ^_^ for a moment after a win
 
 
 func on_hero_damaged(_hp: int) -> void:
@@ -240,7 +255,6 @@ func _draw() -> void:
 	_draw_far_bushes()
 	_draw_path()
 	_draw_props()
-	_draw_goal()
 	for i: int in _enemy_gone.size():
 		if not _enemy_gone[i]:
 			_draw_enemy(i)
@@ -363,7 +377,7 @@ func _draw_path() -> void:
 	# stepping stones mark each road step
 	var px: float = _tuning.step_px
 	var first: int = maxi(0, int(floorf(_world_left() / px)) - 1)
-	var last: int = mini(_tuning.path_length, int(ceilf((_world_left() + SCREEN_W) / px)) + 1)
+	var last: int = int(ceilf((_world_left() + SCREEN_W) / px)) + 1
 	for s: int in range(first, last + 1):
 		var major: bool = s % 5 == 0
 		var c := Vector2(_sx(float(s) * px), GROUND_Y + 22.0)
@@ -441,61 +455,6 @@ func _draw_swirl(p: Vector2) -> void:
 
 
 # ---------------------------------------------------------------- goal banner
-
-func _draw_goal() -> void:
-	var wx: float = float(_tuning.path_length) * _tuning.step_px + goal_offset
-	var x: float = _sx(wx)
-	if x < -120.0 or x > SCREEN_W + 120.0:
-		return
-	var pulse: float = 1.0 + sin(_won_pulse * PI) * 0.12
-	Toon.draw_shadow(self, Vector2(x, GROUND_Y + 2.0), 56.0)
-	var top: float = GROUND_Y - 122.0
-	# post
-	var post := PackedVector2Array([
-		Vector2(x - 5.0, GROUND_Y + 2.0), Vector2(x + 5.0, GROUND_Y + 2.0),
-		Vector2(x + 4.0, top), Vector2(x - 4.0, top)])
-	Toon.draw_shape(self, post, COL_BROWN, Toon.OUTLINE_PROP)
-	# crossbar
-	var bar := PackedVector2Array([
-		Vector2(x - 8.0, top - 3.0), Vector2(x + 62.0, top - 3.0),
-		Vector2(x + 62.0, top + 4.0), Vector2(x - 8.0, top + 4.0)])
-	Toon.draw_shape(self, bar, Toon.shade(COL_BROWN, 0.1), Toon.OUTLINE_PROP)
-	Toon.draw_blob(self, Vector2(x, top - 5.0), Vector2(7.0, 7.0), Toon.GOLD, Toon.OUTLINE_PROP)
-	# banner cloth with a swallow tail, waving
-	var w1: float = sin(_time * 3.0) * 3.0
-	var w2: float = sin(_time * 3.0 + 1.2) * 4.0
-	var bx: float = x + 6.0
-	var bw: float = 50.0 * pulse
-	var bh: float = 62.0 * pulse
-	var cloth := PackedVector2Array([
-		Vector2(bx, top + 4.0), Vector2(bx + bw, top + 4.0 + w1 * 0.3),
-		Vector2(bx + bw + w1, top + 4.0 + bh), Vector2(bx + bw * 0.5, top + bh - 12.0 + w2),
-		Vector2(bx + w1 * 0.5, top + 4.0 + bh)])
-	Toon.draw_shape(self, cloth, Toon.RED, Toon.OUTLINE_PROP)
-	var edge := PackedVector2Array([
-		Vector2(bx, top + 4.0), Vector2(bx + bw, top + 4.0 + w1 * 0.3),
-		Vector2(bx + bw, top + 16.0), Vector2(bx, top + 16.0)])
-	Toon.draw_shape(self, edge, Toon.shade(Toon.RED, 0.3), 0.0)
-	draw_polyline(PackedVector2Array([edge[3], edge[2]]), Toon.INK, 2.0)
-	_draw_star(Vector2(bx + bw * 0.5, top + 34.0 * pulse), 10.0 * pulse)
-	# lantern on the post
-	var lp := Vector2(x - 24.0, top + 34.0 + sin(_time * 2.0) * 1.5)
-	draw_line(Vector2(x - 24.0, top + 4.0), lp + Vector2(0, -10.0), Toon.INK, 2.0)
-	draw_line(Vector2(x - 24.0, top + 4.0), Vector2(x, top + 4.0), Toon.INK, 2.0)
-	Toon.draw_glow(self, lp, 46.0, Color(Toon.CANDLE, 0.9))
-	Toon.draw_blob(self, lp, Vector2(8.0, 10.0), Toon.CANDLE, 3.0)
-	Toon.draw_blob(self, lp + Vector2(-1.5, -2.0), Vector2(4.0, 5.0), Toon.highlight(Toon.CANDLE, 0.6), 0.0)
-	draw_line(lp + Vector2(-6.0, -6.0), lp + Vector2(6.0, -6.0), Toon.INK, 2.0)
-
-
-func _draw_star(c: Vector2, r: float) -> void:
-	var pts := PackedVector2Array()
-	for k: int in 10:
-		var rr: float = r if k % 2 == 0 else r * 0.45
-		var a: float = -PI * 0.5 + TAU * float(k) / 10.0
-		pts.append(c + Vector2.from_angle(a) * rr)
-	Toon.draw_shape(self, pts, Toon.GOLD, 2.5)
-
 
 # ---------------------------------------------------------------- character art cache
 
@@ -778,7 +737,7 @@ func _draw_hero() -> void:
 ## Face in head space. Big ink eyes carry the mood: open, blink, determined (fight), ">_<" (hurt), "^_^" (won).
 func _draw_hero_face(hurt: float, swing: float) -> void:
 	var fighting: bool = _state.active_enemy >= 0
-	var happy: bool = _state.step >= _tuning.path_length
+	var happy: bool = _state.active_enemy < 0 and _won_pulse > 0.0
 	var blink: bool = fposmod(_time, 3.3) < 0.1
 	if hurt > 0.3:
 		_draw_squint(HERO_EYE_L, 5.5, 1.0, 3.2)
@@ -869,7 +828,7 @@ func _draw_enemy(i: int) -> void:
 	var step_px: float = _tuning.step_px
 	var active: bool = _state.active_enemy == i
 	var approaching: bool = _state.is_enemy_approaching(i)
-	var moved: bool = wx < float(_tuning.enemy_steps[i]) * step_px - 1.0
+	var moved: bool = wx < float(_state.enemy_start[i]) * step_px - 1.0
 	var moving: bool = _enemy_hop_t[i] < 1.0
 	var dying_t: float = clampf(_enemy_dying[i] / DEFEAT_TIME, 0.0, 1.0)
 	var dying: bool = _enemy_dying[i] > 0.0
@@ -919,8 +878,8 @@ func _draw_enemy(i: int) -> void:
 		return
 	if asleep:
 		_draw_zs(Vector2(sx + 26.0 * enemy_scale, y - 76.0 * enemy_scale), i)
-	if active or (_enemy_hp_shown[i] < _tuning.enemy_hp and awake):
-		_draw_pips(sx + _shake_off.x, y - 96.0 * enemy_scale - hop * 0.5, _enemy_hp_shown[i], _tuning.enemy_hp)
+	if active or (_enemy_hp_shown[i] < _state.enemy_max_hp[i] and awake):
+		_draw_pips(sx + _shake_off.x, y - 96.0 * enemy_scale - hop * 0.5, _enemy_hp_shown[i], _state.enemy_max_hp[i])
 	if _enemy_alert[i] > 0.0:
 		var a: float = minf(_enemy_alert[i] * 2.0, 1.0)
 		var ya: float = y - 62.0 * enemy_scale - (1.0 - _enemy_alert[i]) * 8.0
@@ -1093,28 +1052,31 @@ func _draw_pips(cx: float, y: float, hp: int, max_hp: int) -> void:
 
 # ---------------------------------------------------------------- progress bar
 
+## Look-ahead bar: the next `progress_span` steps of road, hero on the left,
+## upcoming enemies as red markers (endless mode has no finish line).
 func _draw_progress() -> void:
 	var x0: float = 60.0
 	var w: float = SCREEN_W - 120.0
 	var y: float = 531.0
-	var total: float = maxf(float(_tuning.path_length), 1.0)
+	var span: float = maxf(float(progress_span), 1.0)
 	var bar := Rect2(x0, y - 6.0, w, 12.0)
 	draw_rect(Rect2(bar.position - Vector2(3, 3), bar.size + Vector2(6, 6)), Toon.INK)
 	draw_rect(bar, Toon.PLUM_DARK)
-	var frac: float = clampf(float(_state.step) / total, 0.0, 1.0)
-	draw_rect(Rect2(x0, y - 6.0, w * frac, 12.0), Toon.SKY_BLUE)
-	draw_rect(Rect2(x0, y - 6.0, w * frac, 4.0), Toon.highlight(Toon.SKY_BLUE, 0.4))
+	# tick every 5 steps, scrolling with the hero
+	var first_tick: int = int(ceilf(float(_state.step) / 5.0)) * 5
+	for t: int in range(first_tick, _state.step + int(span) + 1, 5):
+		var tx: float = x0 + w * (float(t - _state.step) / span)
+		draw_line(Vector2(tx, y - 5.0), Vector2(tx, y + 5.0), Toon.PLUM_LIGHT, 2.0)
 	for i: int in _enemy_gone.size():
 		if _enemy_gone[i]:
 			continue
-		var pos: float = float(_state.enemy_pos[i])
-		var mx: float = x0 + w * clampf(pos / total, 0.0, 1.0)
-		Toon.draw_blob(self, Vector2(mx, y), Vector2(5.0, 6.0), Toon.RED, 2.5)
-	var gx: float = x0 + w
-	var gtop := Vector2(gx, y - 14.0)
-	draw_line(gtop, Vector2(gx, y + 8.0), Toon.INK, 4.0)
-	Toon.draw_shape(self, PackedVector2Array([gtop, gtop + Vector2(14.0, 4.0), gtop + Vector2(0, 9.0)]), Toon.GOLD, 2.5)
-	Toon.draw_blob(self, Vector2(x0 + w * frac, y), Vector2(7.0, 7.5), Toon.CREAM, 3.0)
+		var rel: float = float(_state.enemy_pos[i] - _state.step)
+		if rel < 0.0 or rel > span:
+			continue
+		var mx: float = x0 + w * (rel / span)
+		var col: Color = Toon.RED if _state.active_enemy != i else Toon.CANDLE
+		Toon.draw_blob(self, Vector2(mx, y), Vector2(5.0, 6.0), col, 2.5)
+	Toon.draw_blob(self, Vector2(x0, y), Vector2(7.0, 7.5), Toon.CREAM, 3.0)
 
 
 # ---------------------------------------------------------------- internals
@@ -1137,8 +1099,3 @@ func _valid_enemy(enemy: int) -> bool:
 	return _ready_to_draw and enemy >= 0 and enemy < _enemy_gone.size()
 
 
-func _filled_float(n: int) -> Array[float]:
-	var a: Array[float] = []
-	a.resize(n)
-	a.fill(0.0)
-	return a

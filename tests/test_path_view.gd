@@ -3,7 +3,7 @@ extends SceneTree
 const PathView_ = preload("res://scripts/path_view.gd")
 
 var _failures := 0
-var _won := false
+var _spawned := 0
 
 
 func _initialize() -> void:
@@ -34,7 +34,8 @@ func _test_full_run() -> void:
 	state.enemy_defeated.connect(view.on_enemy_defeated)
 	state.hero_damaged.connect(view.on_hero_damaged)
 	state.blocked.connect(view.on_blocked)
-	state.won.connect(func() -> void: _won = true)
+	state.enemy_spawned.connect(view.on_enemy_spawned)
+	state.enemy_spawned.connect(func(_e: int) -> void: _spawned += 1)
 	await process_frame
 	view.on_enemy_moved(99, 3)  # bad indices are ignored
 	view.on_enemy_damaged(-1, 0)
@@ -63,9 +64,9 @@ func _test_full_run() -> void:
 	_check(not state.is_enemy_alive(0), "enemy 0 should be dead")
 	for i: int in 20:
 		await process_frame
-	# walk on, killing each enemy that engages, until the flag
+	# walk the endless road, killing each enemy that engages; new enemies keep spawning
 	var guard: int = 0
-	while not state.finished and guard < 200:
+	while state.step < 120 and guard < 1000:
 		guard += 1
 		t += 0.1
 		view.set_song_time(t, 120.0)
@@ -74,7 +75,9 @@ func _test_full_run() -> void:
 		else:
 			state.resolve(RunState.Kind.TRAVEL, true)
 		await process_frame
-	_check(_won, "run should be won")
+	_check(state.step >= 120, "walked 120 steps, got %d" % state.step)
+	_check(_spawned > 3, "enemies spawned during the run: %d" % _spawned)
+	_check(view._enemy_x.size() == state.enemy_pos.size(), "view tracks every spawned enemy")
 	for i: int in 30:
 		await process_frame
 	_check(is_instance_valid(view), "view still valid")

@@ -9,7 +9,8 @@
 6. [ ] Playtest with a human; tune windows, density, path length (record in playtests.md).
 7. [x] Approaching enemies + choice beats (docs/features/choice-fights.md).
 8. [x] Storybook visual pass (docs/art-direction.md): characters, stage, targets, HUD, hit bursts.
-9. [ ] Latency calibration.
+9. [x] Endless procedural mode, exclusive choice picks, falling misses.
+10. [ ] Latency calibration.
 
 ## Ideas / later
 See "Ideas / later" in gdd.md.

@@ -1,18 +1,21 @@
 extends SceneTree
-## End-to-end: the real main scene with autoplay must clear the road before the
-## song ends; with no input it must lose by running out of time.
-## Runs the song at 10x via Engine.time_scale (the conductor's headless clock follows delta).
+## End-to-end on the real main scene (endless mode):
+## - autoplay survives a long run, keeps walking and defeating enemies, never misses;
+## - with no input, the first enemy walks up and defeats the hero.
+## The song clock runs 10x via Engine.time_scale (the headless conductor follows delta).
 
 const TIME_SCALE: float = 10.0
-const MAX_SECONDS: float = 30.0
+## Song seconds autoplay must survive (several loops of the 56 s song body).
+const AUTOPLAY_SONG_SECONDS: float = 200.0
+const MAX_REAL_SECONDS: float = 60.0
 
 var _failures: int = 0
 
 
 func _initialize() -> void:
 	Engine.time_scale = TIME_SCALE
-	await _test_autoplay_clears()
-	await _test_idle_runs_out_of_time()
+	await _test_autoplay_survives()
+	await _test_idle_is_defeated()
 	print("test_autoplay done, failures: ", _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -23,38 +26,46 @@ func _check(cond: bool, msg: String) -> void:
 		printerr("FAIL: ", msg)
 
 
-func _run_main(autoplay: bool, start: bool) -> Node:
+func _make_main(autoplay: bool) -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.set("autoplay", autoplay)
 	root.add_child(main)
 	await process_frame
-	if start:
-		main.call("_start_run")
-	var started: int = Time.get_ticks_msec()
-	while main.get("_phase") != 2 and Time.get_ticks_msec() - started < MAX_SECONDS * 1000.0:
-		await process_frame
 	return main
 
 
-func _test_autoplay_clears() -> void:
-	var main: Node = await _run_main(true, false)
+func _test_autoplay_survives() -> void:
+	var main: Node = await _make_main(true)
+	var started: int = Time.get_ticks_msec()
+	var pairs_seen: int = 0
+	while float(main.get("_now")) < AUTOPLAY_SONG_SECONDS and main.get("_phase") == 1 \
+			and Time.get_ticks_msec() - started < MAX_REAL_SECONDS * 1000.0:
+		pairs_seen = maxi(pairs_seen, (main.get("_partners") as Dictionary).size())
+		await process_frame
 	var state: RunState = main.get("_state")
-	_check(main.get("_phase") == 2, "autoplay reached the result screen")
-	_check(main.get("_result_title") == "Cleared!", "autoplay clears, got '%s'" % main.get("_result_title"))
-	_check(state != null and state.step == state._tuning.path_length, "hero at the flag")
+	print("autoplay: t=%.0f s step=%d enemies=%d score=%d hp=%d" % [
+			main.get("_now"), state.step, state.enemies_defeated, main.get("_score"), state.hero_hp])
+	_check(float(main.get("_now")) >= AUTOPLAY_SONG_SECONDS, "ran %.0f song seconds" % main.get("_now"))
+	_check(main.get("_phase") == 1 and not state.finished, "autoplay still alive")
+	_check(state.hero_hp == state._tuning.hero_max_hp, "autoplay never took a hit (hp %d)" % state.hero_hp)
 	_check(int(main.get("_misses")) == 0, "autoplay never misses")
-	for i: int in state.enemy_hp.size():
-		_check(state.enemy_hp[i] == 0, "enemy %d defeated" % i)
-	print("autoplay: score=%d perfect=%d step=%d" % [main.get("_score"), main.get("_perfects"), state.step])
+	_check(state.enemies_defeated >= 5, "defeated several enemies, got %d" % state.enemies_defeated)
+	_check(state.step >= 60, "kept walking the endless road, step %d" % state.step)
+	_check(pairs_seen > 0, "choice pairs appeared")
 	main.queue_free()
 	await process_frame
 
 
-func _test_idle_runs_out_of_time() -> void:
-	var main: Node = await _run_main(false, true)
+func _test_idle_is_defeated() -> void:
+	var main: Node = await _make_main(false)
+	main.call("_start_run")
+	var started: int = Time.get_ticks_msec()
+	while main.get("_phase") != 2 and Time.get_ticks_msec() - started < MAX_REAL_SECONDS * 1000.0:
+		await process_frame
 	var state: RunState = main.get("_state")
-	_check(main.get("_result_title") == "Out of time", "idle run ends out of time, got '%s'" % main.get("_result_title"))
-	_check(state.step == 0 and state.hero_hp == state._tuning.hero_max_hp, "idle hero never moved or got hurt")
-	_check(int(main.get("_misses")) == 88, "every note missed, got %d" % main.get("_misses"))
+	_check(main.get("_phase") == 2, "idle run reaches the result screen")
+	_check(state.finished and state.hero_hp <= 0, "idle hero defeated, hp %d" % state.hero_hp)
+	_check(state.step == 0 and state.enemy_pos[0] == 1, "the first enemy walked all the way to the hero")
+	_check(int(main.get("_misses")) > 0, "idle misses counted")
 	main.queue_free()
 	await process_frame

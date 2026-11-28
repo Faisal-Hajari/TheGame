@@ -64,7 +64,7 @@ func _test_note_target() -> void:
 		_check(n.kind == RunState.Kind.BLOCK, "set_kind")
 		n.finish(i % 2 == 0)
 		n.update_time(2.0)
-		await create_timer(0.5).timeout
+		await create_timer(1.2).timeout   # misses fall off-screen for ~0.8 s
 		_check(not is_instance_valid(n), "note %d freed after finish" % i)
 	_check(NoteTarget_.color_for(RunState.Kind.TRAVEL) != NoteTarget_.color_for(RunState.Kind.ATTACK), "kind colors differ")
 	_check(NoteTarget_.color_for(RunState.Kind.ATTACK) != NoteTarget_.color_for(RunState.Kind.BLOCK), "attack/block colors differ")

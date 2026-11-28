@@ -1,7 +1,8 @@
 extends Node2D
-## Beat Road: click pop-up targets on the beat to walk, fight and block.
-## Owns the screens (title / playing / result), spawns and judges targets,
-## ticks enemy movement on the beat, and wires RunState rules to the visuals.
+## Beat Road (endless): click pop-up targets on the beat to walk, fight and block.
+## Owns the screens (title / playing / result), pulls targets from the endless
+## Chart, judges them, ticks enemy movement on the beat, and wires RunState
+## rules to the visuals. The run ends only when the hero's HP reaches 0.
 
 enum Phase { TITLE, PLAYING, RESULT }
 
@@ -12,19 +13,21 @@ const CHART_SEED: int = 7
 const RESULT_DELAY: float = 1.2
 ## Ignore clicks this long after the result appears, so a frantic last click doesn't restart.
 const RESULT_CLICK_GUARD_MS: int = 400
+const SAVE_PATH: String = "user://beat_road.cfg"
 
 @export var tuning: BeatTuning
-## Debug: hits every target perfectly, starts immediately. Used by tests and captures.
+## Debug: plays by itself (always on time; on choice beats it blocks unless the attack would kill).
 @export var autoplay: bool = false
 
 var _phase: Phase = Phase.TITLE
 var _state: RunState
 var _song: AudioStreamWAV
-var _times: PackedFloat64Array
-var _positions: PackedVector2Array
-var _next_note: int = 0
+var _chart: Chart
+var _pending_note: Dictionary = {}
 var _last_beat: int = -1
 var _active: Array[NoteTarget] = []
+## Both targets of a choice beat map to each other until one is judged.
+var _partners: Dictionary[NoteTarget, NoteTarget] = {}
 var _pair_rng := RandomNumberGenerator.new()
 var _score: int = 0
 var _combo: int = 0
@@ -32,7 +35,8 @@ var _max_combo: int = 0
 var _perfects: int = 0
 var _goods: int = 0
 var _misses: int = 0
-var _result_title: String = ""
+var _best_steps: int = 0
+var _best_score: int = 0
 var _result_ms: int = 0
 var _end_timer: float = -1.0
 var _now: float = 0.0
@@ -51,12 +55,10 @@ func _ready() -> void:
 	if tuning == null:
 		tuning = BeatTuning.new()
 	_song = SongSynth.build_song(tuning.bpm)
-	_times = Chart.note_times(tuning.bpm)
-	_positions = Chart.note_positions(_times.size(), STAGE_AREA, tuning.note_radius * 2.6, CHART_SEED)
+	_load_best()
 
 	_conductor = Conductor.new()
 	add_child(_conductor)
-	_conductor.finished.connect(_on_song_finished)
 
 	_background = StageBackground.new()
 	add_child(_background)
@@ -92,6 +94,7 @@ func _process(delta: float) -> void:
 	_scroll = lerpf(_scroll, _state.step * tuning.step_px, 1.0 - exp(-6.0 * delta))
 	_background.set_scroll(_scroll)
 	_hud.set_stats(_score, _combo, _state.hero_hp, tuning.hero_max_hp)
+	_hud.set_distance(_state.step)
 	if _end_timer >= 0.0:
 		_end_timer -= delta
 		if _end_timer < 0.0:
@@ -115,21 +118,23 @@ func _start_run() -> void:
 	for child: Node in _notes_layer.get_children():
 		child.queue_free()
 	_active.clear()
-	_state = RunState.new(tuning)
+	_partners.clear()
+	_state = RunState.new(tuning, CHART_SEED + 2)
 	_state.stepped.connect(_path_view.on_stepped)
+	_state.enemy_spawned.connect(_path_view.on_enemy_spawned)
 	_state.enemy_moved.connect(_path_view.on_enemy_moved)
 	_state.engaged.connect(_on_engaged)
 	_state.enemy_damaged.connect(_on_enemy_damaged)
 	_state.enemy_defeated.connect(_on_enemy_defeated)
 	_state.hero_damaged.connect(_on_hero_damaged)
 	_state.blocked.connect(_path_view.on_blocked)
-	_state.won.connect(_on_run_over.bind("Cleared!"))
 	_state.lost.connect(_on_run_over)
 	_path_view.reset(_state, tuning)
 	_background.set_fight(false)
+	_chart = Chart.new(tuning.bpm, STAGE_AREA, tuning.note_radius * 2.6, CHART_SEED)
+	_pending_note = _chart.next_note()
 	_pair_rng.seed = CHART_SEED + 1
-	_next_note = 0
-	_last_beat = -1
+	_last_beat = Chart.INTRO_BARS * Chart.BEATS_PER_BAR - 1   # enemies wait out the intro
 	_score = 0
 	_combo = 0
 	_max_combo = 0
@@ -158,10 +163,10 @@ func _tick_beats() -> void:
 
 func _spawn_notes() -> void:
 	var lead: float = _approach_time()
-	while _next_note < _times.size() and _times[_next_note] - lead <= _now:
-		var note: NoteTarget = _add_note(_times[_next_note], RunState.Kind.TRAVEL, _positions[_next_note])
+	while float(_pending_note["time"]) - lead <= _now:
+		var note: NoteTarget = _add_note(_pending_note["time"], RunState.Kind.TRAVEL, _pending_note["pos"])
 		_apply_kinds(note, _state.next_kinds())
-		_next_note += 1
+		_pending_note = _chart.next_note()
 
 
 func _add_note(time: float, kind: RunState.Kind, pos: Vector2) -> NoteTarget:
@@ -194,15 +199,36 @@ func _apply_kinds(note: NoteTarget, kinds: Array[RunState.Kind]) -> void:
 		partner.position = left
 	note.set_paired(true)
 	partner.set_paired(true)
+	_partners[note] = partner
+	_partners[partner] = note
+
+
+func _unpair(note: NoteTarget) -> NoteTarget:
+	var partner: NoteTarget = _partners.get(note)
+	_partners.erase(note)
+	if partner != null:
+		_partners.erase(partner)
+	return partner
 
 
 func _update_notes() -> void:
 	for note: NoteTarget in _active.duplicate():
+		if not _active.has(note):
+			continue   # dropped as the unpicked half of a choice this frame
 		note.update_time(_now)
 		if autoplay and _now >= note.hit_time:
-			_judge(note, Judge.Grade.PERFECT)
+			_judge(_autoplay_pick(note), Judge.Grade.PERFECT)
 		elif _now - note.hit_time > tuning.miss_window:
 			_judge(note, Judge.Grade.MISS)
+
+
+## Autoplay's choice: block, unless the attack would defeat the enemy.
+func _autoplay_pick(note: NoteTarget) -> NoteTarget:
+	var partner: NoteTarget = _partners.get(note)
+	if partner == null:
+		return note
+	var want: RunState.Kind = RunState.Kind.ATTACK if _state.attack_would_kill() else RunState.Kind.BLOCK
+	return note if note.kind == want else partner
 
 
 ## Judges the earliest target under the cursor whose timing window contains `time`.
@@ -224,6 +250,28 @@ func _try_hit(pos: Vector2, time: float) -> void:
 
 func _judge(note: NoteTarget, grade: Judge.Grade) -> void:
 	_active.erase(note)
+	var hit: bool = grade == Judge.Grade.PERFECT or grade == Judge.Grade.GOOD
+	var partner: NoteTarget = _unpair(note)
+	if partner != null and hit:
+		# A choice is exclusive: hitting one target picks it and the other drops at once.
+		_active.erase(partner)
+		_count_grade(grade, note)
+		partner.finish(false)
+		note.finish(true)
+		_state.resolve_choice(note.kind)
+		return
+	if partner != null:
+		# One half of an unpicked choice expired: the other expires as a plain miss too.
+		_active.erase(partner)
+		partner.finish(false)
+		_state.resolve(partner.kind, false)
+	_count_grade(grade, note)
+	note.finish(hit)
+	_state.resolve(note.kind, hit)
+
+
+## Score, combo, sound and feedback effects for one judged target.
+func _count_grade(grade: Judge.Grade, note: NoteTarget) -> void:
 	var hit: bool = grade == Judge.Grade.PERFECT or grade == Judge.Grade.GOOD
 	match grade:
 		Judge.Grade.PERFECT:
@@ -250,8 +298,6 @@ func _judge(note: NoteTarget, grade: Judge.Grade) -> void:
 	popup.setup(Judge.grade_text(grade), color)
 	popup.position = note.position + Vector2(0, -note.radius - 12)
 	_notes_layer.add_child(popup)
-	note.finish(hit)
-	_state.resolve(note.kind, hit)
 
 
 func _on_engaged(enemy: int) -> void:
@@ -274,6 +320,7 @@ func _on_enemy_defeated(enemy: int) -> void:
 	for note: NoteTarget in _active.duplicate():
 		if note.kind == RunState.Kind.TRAVEL:
 			continue
+		_unpair(note)
 		if seen_times.has(note.hit_time):
 			_active.erase(note)
 			note.queue_free()
@@ -291,14 +338,8 @@ func _on_hero_damaged(hp: int) -> void:
 	_path_view.on_hero_damaged(hp)
 
 
-func _on_run_over(title: String) -> void:
-	_result_title = title
+func _on_run_over(_reason: String) -> void:
 	_end_timer = RESULT_DELAY
-
-
-func _on_song_finished() -> void:
-	if _phase == Phase.PLAYING and _state != null:
-		_state.time_up()
 
 
 func _show_result() -> void:
@@ -307,13 +348,34 @@ func _show_result() -> void:
 	for note: NoteTarget in _active:
 		note.finish(false)
 	_active.clear()
+	_partners.clear()
 	_background.set_fight(false)
 	_result_ms = Time.get_ticks_msec()
-	_hud.show_result(_result_title == "Cleared!", _result_title, PackedStringArray([
-		"Score %d    Accuracy %.0f%%    Max combo %d" % [_score, _accuracy(), _max_combo],
-		"Perfect %d   Good %d   Miss %d   Road %d / %d" % [
-				_perfects, _goods, _misses, _state.step, tuning.path_length],
+	var new_best: bool = _state.step > _best_steps
+	_best_steps = maxi(_best_steps, _state.step)
+	_best_score = maxi(_best_score, _score)
+	_save_best()
+	_hud.show_result(false, "New record!" if new_best else "The road ends here", PackedStringArray([
+		"Distance %d    Enemies %d    Score %d" % [_state.step, _state.enemies_defeated, _score],
+		"Accuracy %.0f%%    Max combo %d    Best %d steps / %d pts" % [
+				_accuracy(), _max_combo, _best_steps, _best_score],
 	]))
+
+
+func _load_best() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		_best_steps = int(cfg.get_value("best", "steps", 0))
+		_best_score = int(cfg.get_value("best", "score", 0))
+
+
+func _save_best() -> void:
+	if autoplay:
+		return   # test and demo runs don't touch the player's records
+	var cfg := ConfigFile.new()
+	cfg.set_value("best", "steps", _best_steps)
+	cfg.set_value("best", "score", _best_score)
+	cfg.save(SAVE_PATH)
 
 
 func _make_sfx(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:

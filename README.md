@@ -46,19 +46,24 @@ godot --path .
 
 ## The game: Beat Road
 
-A mouse-only rhythm game. A song plays; circular targets pop up and a ring
-closes on each one. Click the target as the ring meets its edge, on the beat.
-Your hits march a small hero left to right along a road (bottom of the screen).
+A mouse-only, endless rhythm game. A looping song plays; targets pop up and a
+ring closes on each one. Click the target as the ring meets its edge, on the
+beat. Your hits march a small hero along an endless, procedurally generated
+road (bottom of the screen). Missed targets fall off the screen.
 
 | Target | Hit it | Miss it |
 |---|---|---|
-| Green arrow (walk) | Hero steps forward | Nothing, combo breaks |
-| Red X (attack) | Enemy loses 1 HP | Nothing |
-| Gold shield (block) | You block | **Enemy hits you (-1 HP)** |
+| Green round (walk) | Hero steps forward | Nothing, combo breaks |
+| Red spiky (attack) | Enemy loses 1 HP | Nothing |
+| Gold square (block) | You block | **Enemy hits you (-1 HP)** |
 
-Enemies block the road; while you face one, targets follow its attack/block
-pattern. Reach the flag before the song ends to win; lose all 5 HP or run out
-of song and you lose. Click on the result screen to retry instantly.
+Enemies keep spawning ahead and walk toward you; while you fight one, targets
+follow its attack/block pattern. **Choice beats** show an attack and a block
+target far apart on the same beat: the first one you hit is your pick. Attack
+and you also take the hit, unless that attack finishes the enemy; block and
+you stay safe. Defeating an enemy heals 1 HP, and enemies get tougher as you
+go. The run ends when your 5 HP run out; distance, score and your best run are
+shown, and one click restarts.
 
 Design docs: [docs/gdd.md](docs/gdd.md), [docs/roadmap.md](docs/roadmap.md).
 All tuning numbers live in [resources/beat_tuning.tres](resources/beat_tuning.tres)

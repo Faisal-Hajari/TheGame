@@ -23,16 +23,24 @@ extends Resource
 
 @export_group("Run")
 @export var hero_max_hp: int = 5
-## Steps from the start to the flag.
-@export var path_length: int = 36
-## Step index each enemy stands on; the hero stops one step before it.
-@export var enemy_steps: PackedInt32Array = PackedInt32Array([10, 20, 30])
+## Road step of the first enemy.
+@export var first_enemy_step: int = 8
+## Steps between consecutive enemies (random in this range).
+@export var enemy_gap_min: int = 7
+@export var enemy_gap_max: int = 12
+## Keep enemies spawned at least this many steps ahead of the hero.
+@export var spawn_ahead: int = 24
+## HP of the first enemies.
 @export var enemy_hp: int = 3
+## Every this many enemies, new enemies get +1 HP.
+@export var enemy_hp_growth_every: int = 4
+## HP the hero regains for each defeated enemy (capped at hero_max_hp).
+@export var heal_on_kill: int = 1
 ## Repeating note sequence during a fight: "attack", "block", or "choice"
 ## (an attack and a block target on the same beat, far apart).
 @export var enemy_pattern: PackedStringArray = PackedStringArray(["attack", "block", "choice", "attack", "choice", "block"])
 ## Enemies within this many steps of the hero walk toward it.
-@export var aggro_range: int = 6
+@export var aggro_range: int = 10
 ## An approaching enemy moves one step every this many beats.
 @export var enemy_walk_beats: int = 2
 ## Minimum distance between the two targets of a choice beat (px).

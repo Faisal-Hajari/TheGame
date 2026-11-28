@@ -1,6 +1,8 @@
 class_name Conductor
 extends Node
-## Plays the song and exposes a monotonic song clock.
+## Plays the song and exposes a monotonic song clock. A looping stream
+## (AudioStreamWAV with a loop region) plays forever and the clock keeps
+## counting across loops; song_length is INF for those.
 
 signal finished
 
@@ -10,6 +12,11 @@ var _player: AudioStreamPlayer
 var _playing: bool = false
 var _dummy_clock: float = 0.0
 var _last_time: float = 0.0
+## Loop region of the current stream in seconds (0 length = no loop).
+var _loop_begin: float = 0.0
+var _loop_len: float = 0.0
+var _loops: int = 0
+var _last_raw: float = 0.0
 
 
 func _ready() -> void:
@@ -19,6 +26,15 @@ func _ready() -> void:
 func play(stream: AudioStream) -> void:
 	_ensure_player()
 	song_length = stream.get_length()
+	_loop_begin = 0.0
+	_loop_len = 0.0
+	var wav := stream as AudioStreamWAV
+	if wav != null and wav.loop_mode != AudioStreamWAV.LOOP_DISABLED and wav.loop_end > wav.loop_begin:
+		_loop_begin = float(wav.loop_begin) / wav.mix_rate
+		_loop_len = float(wav.loop_end - wav.loop_begin) / wav.mix_rate
+		song_length = INF
+	_loops = 0
+	_last_raw = 0.0
 	_dummy_clock = 0.0
 	_last_time = 0.0
 	_playing = true
@@ -51,7 +67,12 @@ func song_time() -> float:
 		if _is_dummy():
 			t = _dummy_clock
 		elif _player.playing:
-			t = _player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+			var raw: float = _player.get_playback_position()
+			# The playback position jumps back to the loop start each time the loop wraps.
+			if _loop_len > 0.0 and raw + _loop_len * 0.5 < _last_raw:
+				_loops += 1
+			_last_raw = raw
+			t = raw + _loops * _loop_len + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
 	_last_time = maxf(_last_time, maxf(t, 0.0))
 	return _last_time
 
