@@ -37,20 +37,33 @@ Claude Code loads these automatically when working in this repo:
 godot --path .
 ```
 
-## The game
+## The game: Beat Road
 
-A short 3D platformer: hop across the platforms, ride the pink moving
-platform, collect the 8 coins, and touch the green flag to win.
+A mouse-only rhythm game. A song plays; circular targets pop up and a ring
+closes on each one. Click the target as the ring meets its edge, on the beat.
+Your hits march a small hero left to right along a road (bottom of the screen).
 
-| Action  | Keyboard / mouse        | Gamepad      |
-|---------|-------------------------|--------------|
-| Move    | WASD or arrow keys      | Left stick   |
-| Jump    | Space (hold for higher) | A / Cross    |
-| Camera  | Mouse, or Q / E         | Right stick  |
-| Restart | R                       | Start        |
-| Free mouse | Esc (click to recapture) |           |
+| Target | Hit it | Miss it |
+|---|---|---|
+| Green arrow (walk) | Hero steps forward | Nothing, combo breaks |
+| Red X (attack) | Enemy loses 1 HP | Nothing |
+| Gold shield (block) | You block | **Enemy hits you (-1 HP)** |
 
-Falling off the level respawns you at the start.
+Enemies block the road; while you face one, targets follow its attack/block
+pattern. Reach the flag before the song ends to win; lose all 5 HP or run out
+of song and you lose. Click on the result screen to retry instantly.
+
+Design docs: [docs/gdd.md](docs/gdd.md), [docs/roadmap.md](docs/roadmap.md).
+All tuning numbers live in [resources/beat_tuning.tres](resources/beat_tuning.tres)
+(timing windows, HP, road length, enemy pattern, input offset). The music is
+synthesized in code (`scripts/song_synth.gd`); the song layout is
+`Chart.SECTIONS` in `scripts/chart.gd`.
+
+Verify everything headlessly (import, compile, run, tests):
+
+```
+bash .claude/skills/godot-dev/scripts/verify.sh
+```
 
 ## Godot MCP (Claude Code)
 

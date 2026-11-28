@@ -1,0 +1,68 @@
+extends SceneTree
+
+const PathView_ = preload("res://scripts/path_view.gd")
+
+var _failures := 0
+var _won := false
+
+
+func _initialize() -> void:
+	await _test_full_run()
+	print("tests done, failures: ", _failures)
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(cond: bool, msg: String) -> void:
+	if not cond:
+		_failures += 1
+		printerr("FAIL: ", msg)
+
+
+func _test_full_run() -> void:
+	var tuning := BeatTuning.new()
+	var state := RunState.new(tuning)
+	var view = PathView_.new()
+	root.add_child(view)
+	await process_frame
+	await process_frame  # drawing before reset() must not crash
+	view.on_stepped(1)  # handlers before reset() are ignored
+	view.reset(state, tuning)
+	state.stepped.connect(view.on_stepped)
+	state.engaged.connect(view.on_engaged)
+	state.enemy_damaged.connect(view.on_enemy_damaged)
+	state.enemy_defeated.connect(view.on_enemy_defeated)
+	state.hero_damaged.connect(view.on_hero_damaged)
+	state.blocked.connect(view.on_blocked)
+	state.won.connect(func() -> void: _won = true)
+	await process_frame
+	for i: int in 9:
+		state.resolve(RunState.Kind.TRAVEL, true)
+		await process_frame
+	_check(state.active_enemy == 0, "enemy 0 should be engaged, active=%d" % state.active_enemy)
+	state.resolve(RunState.Kind.BLOCK, false)
+	await process_frame
+	state.resolve(RunState.Kind.BLOCK, true)
+	await process_frame
+	for i: int in tuning.enemy_hp:
+		state.resolve(RunState.Kind.ATTACK, true)
+		await process_frame
+	_check(not state.is_enemy_alive(0), "enemy 0 should be dead")
+	for i: int in 20:
+		await process_frame
+	# walk on, killing each enemy that engages, until the flag
+	var guard: int = 0
+	while not state.finished and guard < 200:
+		guard += 1
+		if state.active_enemy >= 0:
+			state.resolve(RunState.Kind.ATTACK, true)
+		else:
+			state.resolve(RunState.Kind.TRAVEL, true)
+		await process_frame
+	_check(_won, "run should be won")
+	for i: int in 30:
+		await process_frame
+	_check(is_instance_valid(view), "view still valid")
+	view.reset(RunState.new(tuning), tuning)
+	await process_frame
+	_check(is_instance_valid(view), "view valid after second reset")
+	view.queue_free()
