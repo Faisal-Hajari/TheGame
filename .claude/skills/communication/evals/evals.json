@@ -1,0 +1,29 @@
+{
+  "skill_name": "communication",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Make the main menu look more magical.",
+      "expected_output": "Does not guess a style. Asks for visual samples (screenshots, images, sketches, or names of games/films for mood) and where to put them (docs/references/), with one or two concrete questions (e.g. whimsical fairy-tale vs dark arcane), recommending an option. Does not start editing the menu before the answer.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Add enemies.",
+      "expected_output": "Asks at most three short questions that change the outcome (what they do, how many types, where they appear), each with options and a recommended default, instead of building an arbitrary enemy system. If docs/gdd.md already answers them, uses that and says so instead of asking.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Rename the variable `spd` to `speed` in player.gd.",
+      "expected_output": "Just does it without asking questions; the request is unambiguous.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "(user attaches a screenshot of a pastel low-poly island) I want the level to feel like this.",
+      "expected_output": "Describes what it takes from the image (palette, shapes, lighting, level of detail) and what it will not copy, confirms that reading with the user, saves the reference under docs/references/ and records the decisions in docs/art-direction.md before changing the level.",
+      "files": []
+    }
+  ]
+}
