@@ -22,6 +22,10 @@ const SAVE_PATH: String = "user://beat_road.cfg"
 var _phase: Phase = Phase.TITLE
 var _state: RunState
 var _song: AudioStreamWAV
+## The song is rendered on a worker thread (about half a second) so the title stays responsive.
+var _song_task: int = -1
+var _song_built: AudioStreamWAV
+var _start_when_ready: bool = false
 var _chart: Chart
 var _pending_note: Dictionary = {}
 var _last_beat: int = -1
@@ -54,7 +58,9 @@ var _sfx_thud: AudioStreamPlayer
 func _ready() -> void:
 	if tuning == null:
 		tuning = BeatTuning.new()
-	_song = SongSynth.build_song(tuning.bpm)
+	var bpm: float = tuning.bpm
+	_song_task = WorkerThreadPool.add_task(func() -> void: _song_built = SongSynth.build_song(bpm),
+			false, "Render Beat Road song")
 	_load_best()
 
 	_conductor = Conductor.new()
@@ -80,7 +86,27 @@ func _ready() -> void:
 		_start_run()
 
 
+func _exit_tree() -> void:
+	if _song_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_song_task)
+		_song_task = -1
+
+
+## True once the background song render has finished (collects it the first time).
+func _song_ready() -> bool:
+	if _song != null:
+		return true
+	if _song_task >= 0 and WorkerThreadPool.is_task_completed(_song_task):
+		WorkerThreadPool.wait_for_task_completion(_song_task)
+		_song_task = -1
+		_song = _song_built
+	return _song != null
+
+
 func _process(delta: float) -> void:
+	if _start_when_ready and _song_ready():
+		_start_when_ready = false
+		_start_run()
 	if _phase != Phase.PLAYING:
 		return
 	_conductor.tick(delta)
@@ -115,6 +141,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _start_run() -> void:
+	if not _song_ready():
+		_start_when_ready = true   # starts as soon as the song finishes rendering
+		return
 	for child: Node in _notes_layer.get_children():
 		child.queue_free()
 	_active.clear()

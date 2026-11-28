@@ -26,14 +26,26 @@ func _test_synth() -> void:
 	var wav: AudioStreamWAV = SongSynth_.build_song(120.0)
 	var ms: int = Time.get_ticks_msec() - t0
 	print("build_song: %d ms" % ms)
-	var expected: float = Chart.total_bars() * 4 * 0.5
+	var song_bars: int = Chart.INTRO_BARS + SongSynth_.VARIATIONS * Chart.loop_bars()
+	var expected: float = song_bars * 4 * 0.5
 	_check(absf(wav.get_length() - expected) < 0.01, "length %f vs %f" % [wav.get_length(), expected])
 	_check(wav.format == AudioStreamWAV.FORMAT_16_BITS, "format 16-bit")
 	_check(wav.mix_rate == SongSynth_.MIX_RATE, "mix rate")
 	_check(wav.loop_mode == AudioStreamWAV.LOOP_FORWARD, "song loops forever")
 	var bar_samples: int = roundi(4 * 0.5 * SongSynth_.MIX_RATE)
 	_check(wav.loop_begin == Chart.INTRO_BARS * bar_samples, "loop starts after the intro")
-	_check(wav.loop_end == Chart.total_bars() * bar_samples, "loop ends at the song end")
+	_check(wav.loop_end == song_bars * bar_samples, "loop covers every variation")
+	# Every loop of the song body sounds different: compare the same chorus bar in each variation.
+	var bar_bytes: int = bar_samples * 2
+	var seen: Dictionary = {}
+	var song_data: PackedByteArray = wav.data
+	for v: int in SongSynth_.VARIATIONS:
+		var start: int = (Chart.INTRO_BARS + v * Chart.loop_bars() + 10) * bar_bytes
+		seen[song_data.slice(start, start + bar_bytes).hex_encode().md5_text()] = true
+	_check(seen.size() == SongSynth_.VARIATIONS, "each variation differs, %d distinct" % seen.size())
+	var v0: Dictionary = SongSynth_.make_variation(3)
+	var v1: Dictionary = SongSynth_.make_variation(3)
+	_check(v0 == v1, "variations are deterministic")
 	var data: PackedByteArray = wav.data
 	var peak: int = 0
 	var clipped: int = 0

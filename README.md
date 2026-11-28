@@ -46,7 +46,8 @@ godot --path .
 
 ## The game: Beat Road
 
-A mouse-only, endless rhythm game. A looping song plays; targets pop up and a
+A mouse-only, endless rhythm game. A looping song plays (every loop is a new
+variation of it); targets pop up and a
 ring closes on each one. Click the target as the ring meets its edge, on the
 beat. Your hits march a small hero along an endless, procedurally generated
 road (bottom of the screen). Missed targets fall off the screen.

@@ -37,7 +37,7 @@ Details: [features/choice-fights.md](features/choice-fights.md).
 - Restart: click on the result screen; back in the song immediately (< 1 s).
 
 ## Content (vertical slice)
-1 generated song (120 BPM): a 2-bar intro, then a 28-bar loop (verse, chorus, break, chorus) repeated forever. Endless road; enemies spawn procedurally 7-12 steps apart ahead of the hero, gaining +1 HP every 4 enemies.
+1 generated song (120 BPM): a 2-bar intro, then a 28-bar loop (verse, chorus, break, chorus) repeated forever. Each loop is a different variation (key, chord progression, drum and bass patterns, arpeggio style, a new lead melody); 8 variations (~7.5 min) are rendered, then they cycle. Section layout stays fixed, so the note chart is unaffected. Endless road; enemies spawn procedurally 7-12 steps apart ahead of the hero, gaining +1 HP every 4 enemies.
 
 ## Art & audio direction
 Hand-drawn storybook cartoon drawn in code: thick ink outlines, chunky cute original characters (drummer critter hero, grumpy horned beasts), dusky plum world with candle glow. See [art-direction.md](art-direction.md). Music is synthesized in code (drums, bass, arpeggio) so the beat grid is exact; real songs come later.

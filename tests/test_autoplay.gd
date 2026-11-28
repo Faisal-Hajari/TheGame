@@ -37,6 +37,9 @@ func _make_main(autoplay: bool) -> Node:
 func _test_autoplay_survives() -> void:
 	var main: Node = await _make_main(true)
 	var started: int = Time.get_ticks_msec()
+	while main.get("_phase") == 0 and Time.get_ticks_msec() - started < 10000:
+		await process_frame   # the song renders on a worker thread first
+	_check(main.get("_phase") == 1, "autoplay started once the song was ready")
 	var pairs_seen: int = 0
 	while float(main.get("_now")) < AUTOPLAY_SONG_SECONDS and main.get("_phase") == 1 \
 			and Time.get_ticks_msec() - started < MAX_REAL_SECONDS * 1000.0:
