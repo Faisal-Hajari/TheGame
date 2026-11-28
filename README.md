@@ -38,3 +38,12 @@ platform, collect the 8 coins, and touch the green flag to win.
 | Free mouse | Esc (click to recapture) |           |
 
 Falling off the level respawns you at the start.
+
+## Godot MCP (Claude Code)
+
+`.mcp.json` registers [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp),
+which lets Claude Code launch the editor, run the project, read debug output,
+and create scenes/nodes. Requirements: Node.js (`winget install OpenJS.NodeJS.LTS`)
+and Godot installed via winget (the path in `.mcp.json` points at the winget
+install; change `GODOT_PATH` if yours lives elsewhere). Claude Code asks you to
+approve the project server the first time it loads.
