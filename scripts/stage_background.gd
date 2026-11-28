@@ -15,8 +15,8 @@ const NEAR_W: float = 2100.0
 @export var beat_glow: float = 0.3  ## how much candle glow swells on a beat
 @export var beat_light: float = 0.05  ## faint overall light swell on a beat
 @export var beat_decay: float = 4.5  ## exp decay speed of the beat pulse
-@export var fight_tint: Color = Color(0.75, 0.12, 0.16)
-@export var fight_tint_strength: float = 0.12
+@export var fight_tint: Color = Toon.FIGHT_TINT
+@export var fight_tint_strength: float = 0.06  ## whole-stage wash; kept low so red targets still pop
 @export var fight_fade_time: float = 0.5
 @export var flash_time: float = 0.25
 @export var far_scroll: float = 0.1
@@ -318,8 +318,9 @@ func _build_ground(rng: RandomNumberGenerator) -> void:
 	while x <= NEAR_W * 2.0 + 0.1:
 		_ground.append(Vector2(x, _ground_y(x)))
 		x += 20.0
-	_ground.append(Vector2(NEAR_W * 2.0, STAGE_H))
-	_ground.append(Vector2(0, STAGE_H))
+	# Runs past the stage bottom so its outline hides under the road strip, which continues the same ground.
+	_ground.append(Vector2(NEAR_W * 2.0, STAGE_H + 12.0))
+	_ground.append(Vector2(0, STAGE_H + 12.0))
 	var tx: float = 10.0
 	while tx < NEAR_W:
 		for k: int in 2:
@@ -411,8 +412,8 @@ func _flicker(seed_v: float) -> float:
 
 func _draw_candle_glow(p: Vector2, seed_v: float, beat: float) -> void:
 	var f: float = _flicker(seed_v)
-	var r: float = 130.0 * f * (1.0 + 0.6 * beat_glow * beat)
-	Toon.draw_glow(self, p, r, Color(Toon.CANDLE, 0.55 + beat_glow * beat), 7)
+	var r: float = 118.0 * f * (1.0 + 0.6 * beat_glow * beat)
+	Toon.draw_glow(self, p, r, Color(Toon.CANDLE, 0.5 + beat_glow * beat), 8)
 
 
 func _draw_flame(at: Vector2, seed_v: float) -> void:
@@ -432,7 +433,7 @@ func _draw_near(beat: float) -> void:
 	_draw_props(_near_props, NEAR_W, _scroll * near_scroll, beat)
 	var off: float = fposmod(_scroll * near_scroll, NEAR_W)
 	draw_set_transform(Vector2(-off, 0), 0.0, Vector2.ONE)
-	Toon.draw_shape(self, _ground, Toon.GROUND.lerp(Toon.PLUM_DARK, 0.35), Toon.OUTLINE_PROP)
+	Toon.draw_shape(self, _ground, Toon.VERGE, Toon.OUTLINE_PROP)
 	for t: PackedVector2Array in _tufts:
 		Toon.draw_shape(self, t, Toon.MOSS.lerp(Toon.PLUM_DARK, 0.3), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -461,16 +462,11 @@ func _draw_flies() -> void:
 
 
 func _vignette(col: Color, w: float, h: float) -> void:
-	var c1 := col
+	# Left, right and top only: the stage bottom is not a screen edge, the road strip continues below it.
+	Toon.draw_side_vignette(self, 0.0, STAGE_H, col, w, STAGE_W)
 	var c0 := Color(col.r, col.g, col.b, 0.0)
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, STAGE_H), Vector2(0, STAGE_H)]),
-		PackedColorArray([c1, c0, c0, c1]))
-	draw_polygon(PackedVector2Array([Vector2(STAGE_W - w, 0), Vector2(STAGE_W, 0), Vector2(STAGE_W, STAGE_H),
-		Vector2(STAGE_W - w, STAGE_H)]), PackedColorArray([c0, c1, c1, c0]))
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(STAGE_W, 0), Vector2(STAGE_W, h), Vector2(0, h)]),
-		PackedColorArray([c1, c1, c0, c0]))
-	draw_polygon(PackedVector2Array([Vector2(0, STAGE_H - h), Vector2(STAGE_W, STAGE_H - h), Vector2(STAGE_W, STAGE_H),
-		Vector2(0, STAGE_H)]), PackedColorArray([c0, c0, c1, c1]))
+		PackedColorArray([col, col, c0, c0]))
 
 
 func _draw_edge_mood(beat: float) -> void:

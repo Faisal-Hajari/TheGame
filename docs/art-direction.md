@@ -6,8 +6,8 @@
 
 ## 2D
 - Base resolution 1280x720, `canvas_items` stretch, `keep` aspect. Non-pixel art; antialiased lines and polygons.
-- Screen split: stage (targets) y 0-520, road strip y 520-720.
-- Character height on the road: hero ~70 px, enemies ~75-90 px. Characters are 60% head.
+- Screen split: stage (targets) y 0-520, road strip y 520-720. Both share the `verge` ground colour and there is no divider: the road strip is the front of the same clearing. Mood overlays (fight tint, hit flash, beat glow) fade in from the left/right screen edges across both layers, never along the y 520 seam.
+- Character height on the road: hero ~85 px, enemies ~100 px (drawn at 1.2x). Characters are 60% head. An adjacent enemy is drawn at least 124 px from the hero (road steps are only 64 px), and its lunge touches but never covers the hero; the hero always draws in front.
 - Outline: ink `#1c1220`, 4 px on characters and targets, 3 px on props, 2 px on far background. Slight wobble (1-2 px) on large shapes so they look hand-drawn; outlines never animate-jitter.
 - Light from the top-left: shade tone on the bottom-right of each shape.
 - Shadows on the ground: flat ellipse, ink at 30% alpha.
@@ -22,6 +22,7 @@
 | plum | `#5b3c66` | mid scenery |
 | plum_light | `#80608a` | near props, ground highlights |
 | ground | `#4a3550` | road |
+| verge | `#453049` | grass/earth beside the road, in both the stage and the road strip |
 | moss | `#4f7a5a` | foliage, grass tufts |
 | cream | `#f3e6cf` | eyes, highlights, hero fur, target rims |
 | candle | `#ffcf6b` | candle flames, warm glow, Perfect |
@@ -37,8 +38,10 @@ Shading ramps hue-shift: shadows toward purple/blue, highlights toward warm crea
 - **Enemies: grumpy horned beasts.** Lumpy red/plum blobs with two stubby horns and little feet. Sleepy closed eyes while far away; eyes snap open and angry when they start walking toward the hero; big X eyes and a puff when defeated.
 
 ## Targets & UI
-- Targets are "stickers": cream rim, coloured disc, white icon, all with ink outline. Approach ring is a dashed ink ring with a coloured inner ring.
-- Text: Godot fallback font with a thick ink outline; numbers bounce on change.
+- Targets are "stickers": cream rim, coloured face, white icon, all with ink outline. Each kind has its own silhouette as well as colour: walk = round, attack = spiky burst, block = rounded square. Approach ring is a solid coloured ring with an ink outline.
+- Live targets draw above hit bursts; the run HUD (score left, combo centre, hearts right) stays in the top 64 px, above where targets can appear.
+- Text: Godot fallback font with a thick ink outline; numbers bounce on change. Title and result text sit on a plum_dark storybook panel so the ink outline shows.
+- Glows are many faint stacked circles (no visible rings).
 - HP shown as small outlined hearts.
 
 ## Asset list

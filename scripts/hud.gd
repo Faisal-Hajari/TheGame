@@ -152,19 +152,20 @@ func _draw_heart(center: Vector2, size: float, filled: bool, hurt: float, pop: f
 
 # --- run -----------------------------------------------------------------
 
+## Everything stays in the top 64 px: targets start below that, and the HUD draws above them.
 func _draw_run() -> void:
 	var sp: float = _score_pop * _score_pop
-	_ltext(28.0, 28.0, "SCORE", 16, Toon.PLUM_LIGHT)
-	_ltext(28.0, 68.0, str(_score), 44, Toon.CREAM, 1.0 + 0.35 * sp)
+	_ltext(28.0, 22.0, "SCORE", 15, Toon.highlight(Toon.PLUM_LIGHT, 0.45))
+	_ltext(28.0, 58.0, str(_score), 38, Toon.CREAM, 1.0 + 0.18 * sp)
 	if _combo >= 2:
 		var tier: int = _combo / 10
-		var size: int = mini(30 + tier * 6, 60)
+		var size: int = mini(30 + tier * 3, 40)
 		var color: Color = Toon.CANDLE if tier >= 1 else Toon.CREAM
 		var cp: float = _combo_pop * _combo_pop
-		_ltext(28.0, 68.0 + 16.0 + size, "%d COMBO" % _combo, size, color, 1.0 + 0.4 * cp)
+		_ctext(SCREEN.x * 0.5, 48.0, "%d COMBO" % _combo, size, color, 1.0 + 0.22 * cp)
 	for i: int in _max_hp:
 		var cx: float = SCREEN.x - 40.0 - (_max_hp - 1 - i) * 42.0
-		_draw_heart(Vector2(cx, 44.0), 34.0, i < _hp, _heart_hurt[i], _heart_pop[i] * _heart_pop[i])
+		_draw_heart(Vector2(cx, 38.0), 34.0, i < _hp, _heart_hurt[i], _heart_pop[i] * _heart_pop[i])
 
 
 # --- title ---------------------------------------------------------------
@@ -200,30 +201,33 @@ func _draw_title() -> void:
 	Toon.draw_text(self, Vector2(-600.0, 32.0), "BEAT ROAD", 100, Toon.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 1200.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	_ctext(cx, 288.0, "Click each circle as its ring closes - on the beat.", 28, Toon.CREAM)
+	# Plum panel so the inked text sits on something lighter than its outline.
+	Toon.draw_panel(self, Rect2(214.0, 244.0, 852.0, 392.0), Toon.PLUM_DARK)
+	_ctext(cx, 296.0, "Click each target as its ring closes - on the beat.", 28, Toon.CREAM)
 	var rows: Array = [
 		[RunState.Kind.TRAVEL, "Walk", "hit to step forward"],
 		[RunState.Kind.ATTACK, "Attack", "hit to damage the enemy"],
 		[RunState.Kind.BLOCK, "Block", "miss it and the enemy hits you"],
 	]
 	for i: int in rows.size():
-		var y: float = 360.0 + i * 76.0
+		var y: float = 364.0 + i * 74.0
 		var kind: RunState.Kind = rows[i][0] as RunState.Kind
 		NoteTarget.draw_icon(self, Vector2(330.0, y), kind, 30.0)
 		_ltext(382.0, y + 9.0, rows[i][1] as String, 30, NoteTarget.color_for(kind))
 		_ltext(512.0, y + 9.0, rows[i][2] as String, 26, Toon.CREAM)
-	_ctext(cx, 610.0, "Two at once? Pick one: attack and take the hit, or block.", 24, Toon.SKY_BLUE)
-	_draw_pulse(676.0, "Click to start")
+	_ctext(cx, 604.0, "Two at once? Pick one: attack and take the hit, or block.", 24, Toon.SKY_BLUE)
+	_draw_pulse(684.0, "Click to start")
 
 
 # --- result --------------------------------------------------------------
 
 func _draw_result() -> void:
-	_draw_overlay(0.74)
+	_draw_overlay(0.6)
 	var cx: float = SCREEN.x * 0.5
 	var pop: float = 0.5 + 0.5 * _ease_out_back(_t / 0.4)
 	var color: Color = Toon.LEAF if _won else Toon.RED
-	_ctext(cx, 240.0, _result_title, 84, color, pop)
+	Toon.draw_panel(self, Rect2(190.0, 120.0, 900.0, 250.0 + _result_lines.size() * 46.0), Toon.PLUM_DARK)
+	_ctext(cx, 236.0, _result_title, 84, color, pop)
 	for i: int in _result_lines.size():
-		_ctext(cx, 330.0 + i * 46.0, _result_lines[i], 30, Toon.CREAM)
-	_draw_pulse(640.0, "Click to play again")
+		_ctext(cx, 318.0 + i * 46.0, _result_lines[i], 30, Toon.CREAM)
+	_draw_pulse(530.0, "Click to play again")

@@ -16,6 +16,10 @@ const RED := Color("e0393e")
 const GOLD := Color("f2b134")
 const LEAF := Color("6fcf7a")
 const SKY_BLUE := Color("7fb6e6")
+## Grass/earth beside the road; the stage ground and the road strip share it so they read as one place.
+const VERGE := Color("453049")
+## Red wash used at the screen edges during a fight (stage and road strip).
+const FIGHT_TINT := Color(0.75, 0.12, 0.16)
 
 const OUTLINE_CHARACTER: float = 4.0
 const OUTLINE_PROP: float = 3.0
@@ -80,11 +84,44 @@ static func draw_eye(ci: CanvasItem, center: Vector2, size: float, look: Vector2
 	ci.draw_circle(pupil + Vector2(-size * 0.2, -size * 0.25), size * 0.18, CREAM)
 
 
-## Soft radial glow (concentric translucent circles), e.g. candle light.
+## Soft radial glow (many faint stacked circles so no banding shows), e.g. candle light.
+## `rings` scales the smoothness; the centre reaches roughly half of color.a.
 static func draw_glow(ci: CanvasItem, center: Vector2, radius: float, color: Color, rings: int = 6) -> void:
-	for i: int in rings:
-		var t: float = float(rings - i) / rings
-		ci.draw_circle(center, radius * t, Color(color, color.a * 0.12))
+	var steps: int = maxi(rings * 3, 9)
+	var a: float = color.a * 0.72 / steps
+	for i: int in steps:
+		var t: float = float(steps - i) / steps
+		ci.draw_circle(center, radius * t, Color(color, a))
+
+
+## Colour fading in from the left and right edges of the band y0..y1 (mood tint, hit flash).
+static func draw_side_vignette(ci: CanvasItem, y0: float, y1: float, color: Color, width: float,
+		screen_w: float = 1280.0) -> void:
+	var c0 := Color(color, 0.0)
+	ci.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(width, y0), Vector2(width, y1), Vector2(0, y1)]),
+		PackedColorArray([color, c0, c0, color]))
+	ci.draw_polygon(PackedVector2Array([Vector2(screen_w - width, y0), Vector2(screen_w, y0),
+		Vector2(screen_w, y1), Vector2(screen_w - width, y1)]), PackedColorArray([c0, color, color, c0]))
+
+
+## Storybook panel: slightly crooked rounded box with a thick ink outline and a light top-left edge.
+static func draw_panel(ci: CanvasItem, rect: Rect2, fill: Color, outline_width: float = 5.0) -> void:
+	var pts := PackedVector2Array()
+	var r: float = minf(22.0, minf(rect.size.x, rect.size.y) * 0.5)
+	var corners: Array[Vector2] = [rect.position + Vector2(r, r), Vector2(rect.end.x - r, rect.position.y + r),
+		rect.end - Vector2(r, r), Vector2(rect.position.x + r, rect.end.y - r)]
+	var skew: Array[Vector2] = [Vector2(0, 3), Vector2(2, -2), Vector2(-1, 3), Vector2(-2, -1)]
+	for k: int in 4:
+		for i: int in 7:
+			var a: float = PI + PI * 0.5 * k + PI * 0.5 * i / 6.0
+			pts.append(corners[k] + skew[k] + Vector2(cos(a), sin(a)) * r)
+	draw_shape(ci, pts, fill, outline_width)
+	var hl := PackedVector2Array()
+	for i: int in 7:
+		var a: float = PI + PI * 0.5 * i / 6.0
+		hl.append(corners[0] + skew[0] + Vector2(cos(a), sin(a)) * (r - outline_width - 3.0))
+	hl.append(corners[1] + skew[1] + Vector2(0, -(r - outline_width - 3.0)))
+	ci.draw_polyline(hl, highlight(fill, 0.22), 3.0, true)
 
 
 ## Flat ground shadow under a character.

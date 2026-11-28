@@ -14,7 +14,6 @@ const ENEMY_HOP_TIME: float = 0.28
 const DEFEAT_TIME: float = 0.4
 const CELL_W: float = 44.0
 
-const COL_VERGE := Color("40384f")
 const COL_PATH_SHADE := Color("5a4260")
 const COL_PATH := Color("6d5373")
 const COL_BROWN := Color("7a5a48")
@@ -37,8 +36,16 @@ const COL_HURT := Color("ff6a6a")
 ## Peak height of an enemy waddle hop (px).
 @export var enemy_hop_height: float = 10.0
 ## Hero/enemy scale factors.
-@export var hero_scale: float = 1.0
-@export var enemy_scale: float = 1.0
+@export var hero_scale: float = 1.2
+@export var enemy_scale: float = 1.2
+## Screen distance (px) kept between the hero and an adjacent enemy, so a fight never stacks them.
+## Road steps are only step_px apart; enemies closer than `fight_gap_steps` are eased outward to make room.
+@export var fight_gap: float = 124.0
+@export var fight_gap_steps: float = 4.0
+## How far an enemy lunges when it hits the hero (px); it should touch, not cover.
+@export var enemy_lunge_distance: float = 30.0
+## Banner post stands this far past the last step so the hero does not hide it.
+@export var goal_offset: float = 84.0
 
 var _state: RunState
 var _tuning: BeatTuning
@@ -59,6 +66,10 @@ var _shield_t: float = 0.0
 var _shake: float = 0.0
 var _shake_off: Vector2 = Vector2.ZERO
 var _won_pulse: float = 0.0
+## Mood overlays mirroring StageBackground so the tint and flashes cross the whole screen.
+var _fight_t: float = 0.0
+var _flash_t: float = 0.0
+var _flash_col: Color = Color.WHITE
 
 ## Displayed world x (px) of each enemy and its hop between steps.
 var _enemy_x: Array[float] = []
@@ -91,6 +102,8 @@ func reset(state: RunState, tuning: BeatTuning) -> void:
 	_shield_t = 0.0
 	_shake = 0.0
 	_won_pulse = 0.0
+	_fight_t = 0.0
+	_flash_t = 0.0
 	_shake_off = Vector2.ZERO
 	var n: int = tuning.enemy_steps.size()
 	_enemy_x.clear()
@@ -150,6 +163,8 @@ func on_enemy_damaged(enemy: int, hp: int) -> void:
 	_enemy_flash[enemy] = 1.0
 	_enemy_wiggle[enemy] = 1.0
 	_hero_lunge = 1.0
+	_flash_col = Toon.CANDLE
+	_flash_t = 0.35
 
 
 func on_enemy_defeated(enemy: int) -> void:
@@ -166,6 +181,8 @@ func on_hero_damaged(_hp: int) -> void:
 	_hero_flash = 1.0
 	_hero_hurt_t = 1.0
 	_shake = 1.0
+	_flash_col = Toon.RED
+	_flash_t = 0.8
 	var e: int = _nearest_enemy()
 	if e >= 0:
 		_enemy_lunge[e] = 1.0
@@ -195,6 +212,8 @@ func _process(delta: float) -> void:
 	_shield_t = maxf(_shield_t - delta / 0.4, 0.0)
 	_shake = maxf(_shake - delta / 0.3, 0.0)
 	_won_pulse = maxf(_won_pulse - delta / 1.0, 0.0)
+	_fight_t = move_toward(_fight_t, 1.0 if _state.active_enemy >= 0 else 0.0, delta / 0.5)
+	_flash_t = maxf(_flash_t - delta / 0.25, 0.0)
 	_shake_off = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_strength * _shake * _shake
 	for i: int in _enemy_flash.size():
 		if _enemy_hop_t[i] < 1.0:
@@ -215,22 +234,33 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not _ready_to_draw:
 		return
-	draw_rect(Rect2(0, BAND_TOP, SCREEN_W, BAND_BOTTOM - BAND_TOP), COL_VERGE)
+	# Same ground colour as the stage above, so the road strip is the front of the same clearing.
+	draw_rect(Rect2(0, BAND_TOP, SCREEN_W, BAND_BOTTOM - BAND_TOP), Toon.VERGE)
 	draw_set_transform(_shake_off)
 	_draw_far_bushes()
 	_draw_path()
 	_draw_props()
 	_draw_goal()
-	var active: int = _state.active_enemy
 	for i: int in _enemy_gone.size():
-		if not _enemy_gone[i] and i != active:
+		if not _enemy_gone[i]:
 			_draw_enemy(i)
+	# The hero is the star: always in front.
 	_draw_hero()
-	if active >= 0 and active < _enemy_gone.size() and not _enemy_gone[active]:
-		_draw_enemy(active)
 	draw_set_transform(Vector2.ZERO)
-	_draw_top_edge()
+	_draw_mood()
 	_draw_progress()
+
+
+func _draw_mood() -> void:
+	var y0: float = BAND_TOP
+	var y1: float = BAND_BOTTOM
+	var beat_pulse: float = exp(-_beat * 4.5)
+	Toon.draw_side_vignette(self, y0, y1, Color(Toon.CANDLE, 0.05 * beat_pulse), 300.0, SCREEN_W)
+	if _fight_t > 0.0:
+		draw_rect(Rect2(0, y0, SCREEN_W, y1 - y0), Color(Toon.FIGHT_TINT, 0.06 * _fight_t))
+		Toon.draw_side_vignette(self, y0, y1, Color(Toon.FIGHT_TINT, 0.22 * _fight_t), 260.0, SCREEN_W)
+	if _flash_t > 0.0:
+		Toon.draw_side_vignette(self, y0, y1, Color(_flash_col, 0.6 * _flash_t * _flash_t), 280.0, SCREEN_W)
 
 
 # ---------------------------------------------------------------- world helpers
@@ -241,6 +271,17 @@ func _sx(world_x: float) -> float:
 
 func _world_left() -> float:
 	return _cam - hero_screen_x
+
+
+## World x an enemy is drawn at: its road position, eased away from the hero when close so the
+## two never overlap (adjacent steps are closer together than the characters are wide).
+func _enemy_draw_x(i: int) -> float:
+	var step_px: float = _tuning.step_px
+	var d: float = _enemy_x[i] - _hero_x
+	var extra: float = maxf(fight_gap - step_px, 0.0)
+	var span: float = maxf(step_px * (fight_gap_steps - 1.0), 1.0)
+	var k: float = clampf(1.0 - (d - step_px) / span, 0.0, 1.0)
+	return _enemy_x[i] + extra * k
 
 
 static func _h(n: int) -> float:
@@ -259,28 +300,40 @@ static func _path_bottom(wx: float) -> float:
 
 func _draw_far_bushes() -> void:
 	var par: float = _cam * 0.7
-	var spacing: float = 130.0
-	var first: int = int(floorf((par - hero_screen_x - 80.0) / spacing))
+	var spacing: float = 210.0
+	var first: int = int(floorf((par - hero_screen_x - 120.0) / spacing))
 	var count: int = int(SCREEN_W / spacing) + 3
 	for k: int in count:
 		var c: int = first + k
-		var x: float = float(c) * spacing - par + hero_screen_x + _h(c * 5 + 1) * 40.0
-		var w: float = 42.0 + _h(c * 5 + 2) * 26.0
-		var y: float = 566.0 + _h(c * 5 + 3) * 8.0
-		Toon.draw_blob(self, Vector2(x, y), Vector2(w, 24.0), Toon.PLUM_DARK, Toon.OUTLINE_FAR, 2.0, c)
-		Toon.draw_blob(self, Vector2(x - w * 0.15, y - 4.0), Vector2(w * 0.75, 17.0), Toon.PLUM, 0.0, 2.0, c + 3)
-		if _h(c * 5 + 4) < 0.35:
-			_draw_candle(Vector2(x + w * 0.3, y - 14.0), 0.8)
+		var x: float = float(c) * spacing - par + hero_screen_x + _h(c * 5 + 1) * 90.0
+		var w: float = 30.0 + _h(c * 5 + 2) * 16.0
+		var y: float = 584.0 + _h(c * 5 + 3) * 10.0
+		if _h(c * 5 + 4) < 0.4:
+			_draw_candle(Vector2(x + w * 1.35, y + 2.0), 1.5)
+		_draw_bush(Vector2(x, y), w, c)
+
+
+## Mossy three-lobed bush, same construction as the stage scenery bushes.
+func _draw_bush(base: Vector2, w: float, seed_i: int) -> void:
+	var col: Color = Toon.MOSS.lerp(Toon.PLUM_DARK, 0.4)
+	var lobes: Array[Vector2] = [Vector2(-w * 0.62, -w * 0.36), Vector2(w * 0.62, -w * 0.32), Vector2(0, -w * 0.7)]
+	for k: int in 3:
+		var r := Vector2(w * (0.72 + _h(seed_i * 3 + k) * 0.16), w * (0.52 + _h(seed_i * 7 + k) * 0.12))
+		var c: Vector2 = base + lobes[k]
+		Toon.draw_blob(self, c, r, Toon.shade(col, 0.3), Toon.OUTLINE_PROP, 2.0, seed_i + k)
+		Toon.draw_blob(self, c + Vector2(-r.x * 0.1, -r.y * 0.12), r * Vector2(0.82, 0.8), col, 0.0, 2.0, seed_i + k)
 
 
 func _draw_candle(base: Vector2, s: float) -> void:
 	var flick: float = sin(_time * 9.0 + base.x * 0.1) * 0.6
-	Toon.draw_glow(self, base + Vector2(0, -14.0 * s), 30.0 * s, Color(Toon.CANDLE, 0.8))
-	draw_rect(Rect2(base.x - 3.0 * s, base.y - 10.0 * s, 6.0 * s, 12.0 * s), Toon.CREAM)
-	draw_rect(Rect2(base.x - 3.0 * s, base.y - 10.0 * s, 6.0 * s, 12.0 * s), Toon.INK, false, 2.0)
+	Toon.draw_glow(self, base + Vector2(0, -16.0 * s), 34.0 * s, Color(Toon.CANDLE, 0.6))
+	var wax := PackedVector2Array([base + Vector2(-3.5, 1.0) * s, base + Vector2(-3.5, -11.0) * s,
+		base + Vector2(3.5, -11.0) * s, base + Vector2(3.5, 1.0) * s])
+	Toon.draw_shape(self, wax, Toon.CREAM.lerp(Toon.PLUM_LIGHT, 0.15), Toon.OUTLINE_PROP)
 	var flame := PackedVector2Array([
-		base + Vector2(-3.0, -11.0) * s, base + Vector2(flick, -22.0) * s, base + Vector2(3.0, -11.0) * s])
-	Toon.draw_shape(self, flame, Toon.CANDLE, 2.0)
+		base + Vector2(-3.4, -12.0) * s, base + Vector2(-2.0, -18.0) * s, base + Vector2(flick, -23.0) * s,
+		base + Vector2(2.2, -17.0) * s, base + Vector2(3.4, -12.0) * s, base + Vector2(0, -10.5) * s])
+	Toon.draw_shape(self, flame, Toon.CANDLE, 2.5)
 
 
 func _draw_path() -> void:
@@ -387,26 +440,10 @@ func _draw_swirl(p: Vector2) -> void:
 	draw_polyline(pts, Color(Toon.PLUM_LIGHT, 0.7), 2.0, true)
 
 
-func _draw_top_edge() -> void:
-	var pts := PackedVector2Array()
-	var poly := PackedVector2Array()
-	poly.append(Vector2(0, BAND_TOP))
-	poly.append(Vector2(SCREEN_W, BAND_TOP))
-	var x: float = SCREEN_W
-	while x >= 0.0:
-		var y: float = 540.0 + sin((x + _cam * 0.3) * 0.045) * 2.5
-		poly.append(Vector2(x, y))
-		pts.append(Vector2(x, y))
-		x -= 16.0
-	draw_colored_polygon(poly, Toon.NIGHT)
-	draw_rect(Rect2(0, 541.0, SCREEN_W, 8.0), Color(Toon.INK, 0.28))
-	draw_polyline(pts, Toon.INK, Toon.OUTLINE_PROP, true)
-
-
 # ---------------------------------------------------------------- goal banner
 
 func _draw_goal() -> void:
-	var wx: float = float(_tuning.path_length) * _tuning.step_px
+	var wx: float = float(_tuning.path_length) * _tuning.step_px + goal_offset
 	var x: float = _sx(wx)
 	if x < -120.0 or x > SCREEN_W + 120.0:
 		return
@@ -481,7 +518,7 @@ func _draw_hero() -> void:
 	var swing: float = sin(_hero_lunge * PI)
 	var x: float = _sx(_hero_x) + swing * lunge_distance - hurt * 16.0 + _shake_off.x
 	var y: float = GROUND_Y - hop + _shake_off.y
-	Toon.draw_shadow(self, Vector2(_sx(_hero_x) + _shake_off.x, GROUND_Y + 4.0), 62.0 - hop)
+	Toon.draw_shadow(self, Vector2(_sx(_hero_x) + _shake_off.x, GROUND_Y + 4.0), (66.0 - hop) * hero_scale)
 	draw_set_transform(Vector2(x, y), swing * 0.2 - hurt * 0.12, Vector2(sxs, sy) * hero_scale)
 	var base: Color = Toon.CREAM.lerp(COL_HURT, _hero_flash * 0.8)
 	var dark: Color = Toon.shade(base, 0.28)
@@ -522,7 +559,7 @@ func _draw_hero() -> void:
 	_draw_stick(Vector2(24.0, -26.0), -1.1 + 2.1 * swing, base, swing)
 	draw_set_transform(_shake_off)
 	if _shield_t > 0.0:
-		_draw_shield(Vector2(_sx(_hero_x) + 6.0, GROUND_Y - 34.0))
+		_draw_shield(Vector2(_sx(_hero_x) + 6.0, GROUND_Y - 34.0 * hero_scale))
 
 
 func _draw_drum(c: Vector2, strap: Color, hit: float) -> void:
@@ -551,7 +588,7 @@ func _draw_stick(shoulder: Vector2, ang: float, arm_color: Color, glow: float) -
 
 func _draw_shield(c: Vector2) -> void:
 	var a: float = minf(_shield_t * 2.0, 1.0)
-	var r: float = 50.0 + (1.0 - _shield_t) * 10.0
+	var r: float = (50.0 + (1.0 - _shield_t) * 10.0) * hero_scale
 	var glow := Color(Toon.GOLD, 0.25 * a)
 	draw_circle(c, r * 0.95, glow)
 	draw_arc(c, r, -PI * 0.42, PI * 0.42, 20, Color(Toon.INK, a), 12.0, true)
@@ -563,7 +600,7 @@ func _draw_shield(c: Vector2) -> void:
 
 func _draw_enemy(i: int) -> void:
 	var wx: float = _enemy_x[i]
-	var sx: float = _sx(wx)
+	var sx: float = _sx(_enemy_draw_x(i))
 	if sx < -110.0 or sx > SCREEN_W + 110.0:
 		return
 	var step_px: float = _tuning.step_px
@@ -599,7 +636,7 @@ func _draw_enemy(i: int) -> void:
 		hop += sin((1.0 - _enemy_alert[i]) * PI * 2.0) * 10.0 * _enemy_alert[i]
 	var lunge: float = sin(_enemy_lunge[i] * PI)
 	var shake_x: float = sin(_enemy_wiggle[i] * 20.0) * 6.0 * _enemy_wiggle[i]
-	var x: float = sx - lunge * 28.0 + shake_x + _shake_off.x
+	var x: float = sx - lunge * enemy_lunge_distance + shake_x + _shake_off.x
 	var y: float = GROUND_Y + _shake_off.y
 	rot -= lunge * 0.22
 	var sc: float = enemy_scale
@@ -608,27 +645,27 @@ func _draw_enemy(i: int) -> void:
 		pop *= 1.0 + 0.15 * sin(minf(dying_t / 0.4, 1.0) * PI * 0.5)
 		sc *= maxf(pop, 0.0)
 		rot += sin(dying_t * 20.0) * 0.1
-	Toon.draw_shadow(self, Vector2(sx + _shake_off.x, GROUND_Y + 4.0), 74.0 * sc)
+	Toon.draw_shadow(self, Vector2(sx + _shake_off.x, GROUND_Y + 4.0), 78.0 * sc)
 	if sc > 0.01:
 		draw_set_transform(Vector2(x, y - hop), rot, Vector2(sxs, sy) * sc)
 		_draw_beast_body(i, awake, dying, moving or approaching, lunge)
 		draw_set_transform(_shake_off)
 	if dying:
-		_draw_smoke(Vector2(sx, y - 34.0), dying_t)
+		_draw_smoke(Vector2(sx, y - 34.0 * enemy_scale), dying_t)
 		return
 	if asleep:
-		_draw_zs(Vector2(sx + 24.0, y - 74.0), i)
+		_draw_zs(Vector2(sx + 26.0 * enemy_scale, y - 76.0 * enemy_scale), i)
 	if active or (_enemy_hp_shown[i] < _tuning.enemy_hp and awake):
-		_draw_pips(sx + _shake_off.x, y - 98.0 - hop * 0.5, _enemy_hp_shown[i], _tuning.enemy_hp)
+		_draw_pips(sx + _shake_off.x, y - 96.0 * enemy_scale - hop * 0.5, _enemy_hp_shown[i], _tuning.enemy_hp)
 	if _enemy_alert[i] > 0.0:
 		var a: float = minf(_enemy_alert[i] * 2.0, 1.0)
-		var ya: float = y - 118.0 - (1.0 - _enemy_alert[i]) * 8.0
-		Toon.draw_text(self, Vector2(sx - 9.0, ya), "!", 30, Color(Toon.CANDLE, a))
+		var ya: float = y - 62.0 * enemy_scale - (1.0 - _enemy_alert[i]) * 8.0
+		Toon.draw_text(self, Vector2(sx - 62.0 * enemy_scale, ya), "!", 36, Color(Toon.CANDLE, a))
 
 
 func _draw_beast_body(i: int, awake: bool, dying: bool, walking: bool, lunge: float) -> void:
 	var base: Color = Toon.RED if i % 2 == 0 else COL_BEAST_B
-	base = base.lerp(Color.WHITE, _enemy_flash[i] * 0.85)
+	base = base.lerp(Toon.CREAM, _enemy_flash[i] * 0.7)
 	var dark: Color = Toon.shade(base, 0.32)
 	var horn: Color = Toon.shade(Toon.CREAM, 0.12)
 	var horn_dark: Color = Toon.shade(Toon.CREAM, 0.4)

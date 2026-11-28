@@ -50,6 +50,9 @@ func _test_full_run() -> void:
 		state.on_beat()  # enemy walks up and engages
 		await process_frame
 	_check(state.active_enemy == 0, "enemy 0 should be engaged, active=%d" % state.active_enemy)
+	# An adjacent enemy is drawn at least fight_gap away so the two characters never stack.
+	var gap: float = view._enemy_draw_x(0) - view._hero_x
+	_check(gap >= view.fight_gap - 0.5, "engaged enemy should keep its distance, gap=%f" % gap)
 	state.resolve(RunState.Kind.BLOCK, false)
 	await process_frame
 	state.resolve(RunState.Kind.BLOCK, true)

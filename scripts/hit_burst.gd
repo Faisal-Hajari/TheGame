@@ -16,7 +16,8 @@ func setup(color: Color, strength: float) -> void:
 
 
 func _ready() -> void:
-	z_index = 8
+	# Above the scenery (tree order) but below live targets (z 1), so a burst never hides the next target.
+	z_index = 0
 
 
 func _process(delta: float) -> void:

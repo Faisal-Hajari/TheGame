@@ -23,6 +23,8 @@ func setup(time: float, note_kind: RunState.Kind, note_radius: float, approach_t
 	_approach_time = maxf(approach_time, 0.001)
 	modulate.a = 0.0
 	scale = Vector2.ONE * 0.6
+	# Live targets draw above hit bursts (z 0, same layer) so an effect never hides the next target.
+	z_index = 1
 	queue_redraw()
 
 
@@ -54,6 +56,7 @@ func finish(hit: bool) -> void:
 	if _finished:
 		return
 	_finished = true
+	z_index = 0
 	queue_redraw()
 	var tween: Tween = create_tween().set_parallel(true)
 	if hit:
@@ -87,15 +90,37 @@ static func _stroke(ci: CanvasItem, pts: PackedVector2Array, w: float, color: Co
 		ci.draw_circle(p, w * 0.5, color)
 
 
-## Full sticker: cream rim, coloured disc with one shade, white inked icon.
+## Outline of a sticker of size r. Each kind has its own silhouette as well as its own colour:
+## travel = round, attack = spiky burst, block = rounded square.
+static func sticker_points(center: Vector2, note_kind: RunState.Kind, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	match note_kind:
+		RunState.Kind.ATTACK:
+			var spikes: int = 10
+			for i: int in spikes * 4:
+				var a: float = TAU * i / (spikes * 4) - PI * 0.5
+				# Rounded zig-zag between 0.9r and 1.12r.
+				var k: float = 0.5 + 0.5 * cos(float(i) / 4.0 * TAU)
+				pts.append(center + Vector2(cos(a), sin(a)) * r * lerpf(0.9, 1.12, k * k))
+		RunState.Kind.BLOCK:
+			for i: int in 40:
+				var a: float = TAU * i / 40.0
+				var c: float = cos(a)
+				var sn: float = sin(a)
+				pts.append(center + Vector2(signf(c) * pow(absf(c), 0.5), signf(sn) * pow(absf(sn), 0.5)) * r * 0.97)
+		_:
+			pts = Toon.ellipse(center, Vector2(r, r), 36, r * 0.02, 1)
+	return pts
+
+
+## Full sticker: cream rim in the kind's silhouette, coloured face with one shade, white inked icon.
 static func draw_icon(ci: CanvasItem, center: Vector2, note_kind: RunState.Kind, r: float) -> void:
 	var base: Color = color_for(note_kind)
-	var seed_n: int = int(note_kind) + 1
-	Toon.draw_blob(ci, center, Vector2(r, r), Toon.CREAM, maxf(3.0, r * 0.09), r * 0.02, seed_n)
+	Toon.draw_shape(ci, sticker_points(center, note_kind, r), Toon.CREAM, maxf(3.0, r * 0.09))
 	var dr: float = r * 0.78
-	Toon.draw_blob(ci, center, Vector2(dr, dr), base, maxf(2.0, r * 0.06))
+	Toon.draw_shape(ci, sticker_points(center, note_kind, dr), base, maxf(2.0, r * 0.06))
 	# One shade: crescent at the bottom-right (light from top-left).
-	ci.draw_arc(center, dr * 0.84, 0.15, 1.45, 14, Toon.shade(base, 0.35), maxf(3.0, r * 0.12), true)
+	ci.draw_arc(center, dr * 0.8, 0.15, 1.45, 14, Toon.shade(base, 0.35), maxf(3.0, r * 0.11), true)
 	ci.draw_circle(center + Vector2(-dr * 0.5, -dr * 0.52), maxf(2.0, r * 0.07), Toon.highlight(base, 0.6))
 	var w: float = maxf(4.0, r * 0.15)
 	match note_kind:
