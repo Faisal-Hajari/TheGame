@@ -17,6 +17,19 @@ A game built with [Godot Engine](https://godotengine.org/) 4.7 (GDScript).
 | `assets/`  | Sprites, audio, fonts (tracked with Git LFS) |
 | `addons/`  | Godot plugins                    |
 | `docs/`    | Design docs and notes            |
+| `.claude/skills/` | Claude Code skills for this project (see below) |
+
+## Claude Code skills
+
+Claude Code loads these automatically when working in this repo:
+
+- **`game-design`**: turns ideas into a one-page GDD (`docs/gdd.md`), a vertical-slice roadmap, feature specs with tuning tables, game-feel passes, balance checks and playtest notes.
+- **`godot-dev`**: writes Godot 4.7 GDScript without Godot 3 APIs and verifies every change headlessly. To run the same checks yourself (needs Git Bash and `godot_console` on PATH):
+
+  ```
+  bash .claude/skills/godot-dev/scripts/verify.sh
+  bash .claude/skills/godot-dev/scripts/capture.sh <out-dir> --frames 90
+  ```
 
 ## Run
 

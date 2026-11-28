@@ -1,0 +1,29 @@
+{
+  "skill_name": "godot-dev",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a player that can run left/right and jump, with a floor to stand on, and make it the main scene.",
+      "expected_output": "Uses CharacterBody2D with velocity + move_and_slide() (no args), typed GDScript, input actions (not raw keycodes), tuning values as @export; runs scripts/verify.sh and reports VERIFY PASSED; optionally captures a frame and looks at it.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "The game runs but the coin pickup sometimes crashes with 'Can't change this state while flushing queries'. Fix it.",
+      "expected_output": "Identifies changing physics state inside an Area2D signal handler; fixes with set_deferred / call_deferred / queue_free; verifies with verify.sh rather than trusting the godot exit code.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Here's some code from a tutorial: `export var speed = 200` / `onready var sprite = $Sprite` / `func _physics_process(delta): move_and_slide(velocity, Vector2.UP)` / `yield(get_tree().create_timer(1), \"timeout\")`. Make it work in our project.",
+      "expected_output": "Converts every Godot 3 construct to 4.7 (@export, @onready with explicit type, velocity property + move_and_slide(), await ...timeout, CharacterBody2D), adds static types, and verifies by running verify.sh.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Write a unit test that taking 10 damage with 3 HP leaves the player at 0 HP.",
+      "expected_output": "Writes tests/test_*.gd extending SceneTree that quits 1 on failure (or a GUT test if GUT is installed), keeps the rule testable outside a running scene, and runs it through verify.sh.",
+      "files": []
+    }
+  ]
+}

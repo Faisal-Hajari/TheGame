@@ -1,0 +1,29 @@
+{
+  "skill_name": "game-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I want to make a small game about a lighthouse keeper fighting sea monsters. Where do we start?",
+      "expected_output": "Asks at most three missing pitch questions (input, session length, scope), then writes docs/gdd.md from the template with a one-line core loop and up to three pillars, and a docs/roadmap.md vertical slice cut into small runnable steps with an early fun test. Does not start writing Godot code before that.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "The jumping feels floaty and sometimes my jump doesn't register.",
+      "expected_output": "Maps the complaints to higher fall gravity / variable jump height and to coyote time + jump buffer, gives start values, changes one knob at a time as @export values, hands implementation to godot-dev, and asks for a playtest logged in docs/playtests.md.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Let's add a dash. Also maybe a grappling hook and a crafting system later.",
+      "expected_output": "Writes a feature spec for the dash with exact rules, a tuning table (default, range, category), done-when checks and out-of-scope; puts the grappling hook and crafting in the roadmap's Ideas / later list instead of building them.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Players say level 3 is way too hard.",
+      "expected_output": "Checks for unfair causes first (telegraphs, hitboxes, restart time, input loss), gathers the relevant numbers into a table, compares demands against level 2, and proposes changing one lever at a time with playtest logging.",
+      "files": []
+    }
+  ]
+}
