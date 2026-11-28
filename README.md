@@ -30,6 +30,12 @@ Claude Code loads these automatically when working in this repo:
   bash .claude/skills/godot-dev/scripts/verify.sh
   bash .claude/skills/godot-dev/scripts/capture.sh <out-dir> --frames 90
   ```
+- **`game-assets`**: makes, checks and imports 2D and 3D assets from an art-direction sheet (`docs/art-direction.md`). Its helper scripts:
+  - `sprite_tool.py`: packs sprite sheets and lints pixel art. Run it with `uv run --with pillow`.
+  - `blender_prop_example.py`: a template that builds a low-poly model in headless Blender and exports it as glTF.
+  - `inspect_model.py`: reports a model's triangle count, size and origin, and renders a preview PNG. It needs Blender.
+
+  Credit any third-party asset in `CREDITS.md`.
 
 ## Run
 
