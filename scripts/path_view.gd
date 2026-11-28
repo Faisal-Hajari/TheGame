@@ -497,16 +497,216 @@ func _draw_star(c: Vector2, r: float) -> void:
 	Toon.draw_shape(self, pts, Toon.GOLD, 2.5)
 
 
+# ---------------------------------------------------------------- character art cache
+
+## Hero local space: origin at the feet, +x is the way it faces (right), about 72 units tall.
+## Beast local space: origin at the feet, faces -x (left), about 82 units tall. Both are drawn at 1.2x.
+const HERO_HEAD_PIVOT := Vector2(2.0, -20.0)
+const HERO_EAR_L := Vector2(-15.0, -55.0)
+const HERO_EAR_R := Vector2(18.0, -56.0)
+const HERO_EYE_L := Vector2(1.0, -41.0)
+const HERO_EYE_R := Vector2(18.0, -41.0)
+const BEAST_VARIANTS: int = 3
+const BEAST_EYE_L := Vector2(-20.0, -43.0)
+const BEAST_EYE_R := Vector2(4.0, -43.0)
+const COL_MAW := Color("4a1530")
+
+## Static outlines, built once. `*_line` arrays are the closed outline of the matching fill polygon.
+var _art_ready: bool = false
+var _hero_head: PackedVector2Array
+var _hero_head_line: PackedVector2Array
+var _hero_head_lit: PackedVector2Array
+var _hero_body: PackedVector2Array
+var _hero_body_line: PackedVector2Array
+var _hero_body_lit: PackedVector2Array
+var _hero_pom: PackedVector2Array
+var _hero_pom_line: PackedVector2Array
+var _hero_ear_l: PackedVector2Array
+var _hero_ear_l_line: PackedVector2Array
+var _hero_ear_l_in: PackedVector2Array
+var _hero_ear_r: PackedVector2Array
+var _hero_ear_r_line: PackedVector2Array
+var _hero_ear_r_in: PackedVector2Array
+var _hero_tuft: PackedVector2Array
+var _hero_tuft_line: PackedVector2Array
+var _hero_collar: PackedVector2Array
+var _hero_collar_line: PackedVector2Array
+var _beast_body: Array[PackedVector2Array] = []
+var _beast_body_line: Array[PackedVector2Array] = []
+var _beast_body_lit: Array[PackedVector2Array] = []
+var _beast_horn_l: Array[PackedVector2Array] = []
+var _beast_horn_l_line: Array[PackedVector2Array] = []
+var _beast_horn_r: Array[PackedVector2Array] = []
+var _beast_horn_r_line: Array[PackedVector2Array] = []
+var _beast_mane: PackedVector2Array
+var _beast_mane_line: PackedVector2Array
+var _beast_cowlick: PackedVector2Array
+var _beast_cowlick_line: PackedVector2Array
+
+
+func _build_art() -> void:
+	_art_ready = true
+	# hero: fluffy scalloped head and body, pom tail, ears, forelock, scarf collar
+	_hero_head = _fluff(Vector2(2.0, -40.0), Vector2(27.5, 21.5), 13, 3.0, 0.2)
+	_hero_head_line = _loop(_hero_head)
+	_hero_head_lit = Toon.ellipse(Vector2(-0.5, -42.5), Vector2(24.0, 18.5), 32, 1.0, 2)
+	_hero_body = _fluff(Vector2(-1.0, -14.0), Vector2(16.0, 11.5), 9, 2.5, 0.5)
+	_hero_body_line = _loop(_hero_body)
+	_hero_body_lit = Toon.ellipse(Vector2(-3.0, -16.0), Vector2(12.5, 8.5), 24)
+	_hero_pom = _fluff(Vector2(-19.0, -8.0), Vector2(6.5, 6.5), 6, 2.5, 0.0)
+	_hero_pom_line = _loop(_hero_pom)
+	_hero_ear_l = _tilted_ellipse(HERO_EAR_L + Vector2(0, -7.0).rotated(-0.4), Vector2(6.5, 9.5), -0.4)
+	_hero_ear_l_line = _loop(_hero_ear_l)
+	_hero_ear_l_in = _tilted_ellipse(HERO_EAR_L + Vector2(0, -6.5).rotated(-0.4), Vector2(3.0, 5.5), -0.4)
+	_hero_ear_r = _tilted_ellipse(HERO_EAR_R + Vector2(0, -7.0).rotated(0.35), Vector2(6.5, 9.5), 0.35)
+	_hero_ear_r_line = _loop(_hero_ear_r)
+	_hero_ear_r_in = _tilted_ellipse(HERO_EAR_R + Vector2(0, -6.5).rotated(0.35), Vector2(3.0, 5.5), 0.35)
+	_hero_tuft = PackedVector2Array([
+		Vector2(-5.0, -60.0), Vector2(-6.0, -68.0), Vector2(-1.0, -65.0), Vector2(3.0, -72.0),
+		Vector2(6.0, -65.0), Vector2(11.0, -68.0), Vector2(10.0, -60.0), Vector2(3.0, -58.0)])
+	_hero_tuft_line = _loop(_hero_tuft)
+	# scarf collar: a band hugging the underside of the head
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	for k: int in 13:
+		var cx: float = -19.0 + 3.5 * float(k)
+		var u: float = (cx - 2.0) / 27.5
+		var arc: float = -40.0 + 21.5 * sqrt(1.0 - u * u)
+		top.append(Vector2(cx, arc - 2.0))
+		bot.append(Vector2(cx, arc + 6.5))
+	bot.reverse()
+	top.append_array(bot)
+	_hero_collar = top
+	_hero_collar_line = _loop(_hero_collar)
+	# beasts: one lumpy pear body and one horn pair per variant
+	_beast_body.clear()
+	_beast_body_line.clear()
+	_beast_body_lit.clear()
+	_beast_horn_l.clear()
+	_beast_horn_l_line.clear()
+	_beast_horn_r.clear()
+	_beast_horn_r_line.clear()
+	for v: int in BEAST_VARIANTS:
+		var seed_f: float = float(v * 3 + 1)
+		var body: PackedVector2Array = _lumpy(Vector2(0, -33.0), Vector2(36.0, 31.0), seed_f, 3.2, 0.1)
+		_beast_body.append(body)
+		_beast_body_line.append(_loop(body))
+		_beast_body_lit.append(_lumpy(Vector2(-3.0, -37.5), Vector2(28.5, 25.0), seed_f, 2.0, 0.1))
+	# 0: two tall curved horns
+	_add_horns(
+		PackedVector2Array([Vector2(-32.0, -50.0), Vector2(-38.0, -65.0), Vector2(-33.0, -81.0),
+			Vector2(-25.0, -70.0), Vector2(-13.0, -61.0)]),
+		PackedVector2Array([Vector2(10.0, -63.0), Vector2(22.0, -71.0), Vector2(31.0, -80.0),
+			Vector2(35.0, -65.0), Vector2(30.0, -51.0)]))
+	# 1: the far horn is snapped off
+	_add_horns(
+		PackedVector2Array([Vector2(-32.0, -50.0), Vector2(-39.0, -64.0), Vector2(-35.0, -79.0),
+			Vector2(-26.0, -69.0), Vector2(-13.0, -61.0)]),
+		PackedVector2Array([Vector2(10.0, -63.0), Vector2(20.0, -70.0), Vector2(24.0, -74.0),
+			Vector2(27.0, -69.0), Vector2(31.0, -73.0), Vector2(34.0, -64.0), Vector2(30.0, -51.0)]))
+	# 2: short bull horns curling outward
+	_add_horns(
+		PackedVector2Array([Vector2(-34.0, -48.0), Vector2(-44.0, -58.0), Vector2(-44.0, -72.0),
+			Vector2(-36.0, -64.0), Vector2(-20.0, -60.0)]),
+		PackedVector2Array([Vector2(18.0, -61.0), Vector2(33.0, -65.0), Vector2(42.0, -73.0),
+			Vector2(42.0, -58.0), Vector2(33.0, -48.0)]))
+	_beast_mane = PackedVector2Array([
+		Vector2(29.0, -47.0), Vector2(43.0, -45.0), Vector2(36.0, -39.0), Vector2(46.0, -33.0),
+		Vector2(36.0, -28.0), Vector2(30.0, -26.0)])
+	_beast_mane_line = _loop(_beast_mane)
+	_beast_cowlick = PackedVector2Array([
+		Vector2(-8.0, -60.0), Vector2(-7.0, -70.0), Vector2(-3.0, -65.0), Vector2(0.0, -73.0),
+		Vector2(4.0, -65.0), Vector2(8.0, -69.0), Vector2(8.0, -60.0)])
+	_beast_cowlick_line = _loop(_beast_cowlick)
+
+
+func _add_horns(left: PackedVector2Array, right: PackedVector2Array) -> void:
+	_beast_horn_l.append(left)
+	_beast_horn_l_line.append(_loop(left))
+	_beast_horn_r.append(right)
+	_beast_horn_r_line.append(_loop(right))
+
+
+## Closed outline for a fill polygon; the extra point makes the first corner join cleanly.
+static func _loop(pts: PackedVector2Array) -> PackedVector2Array:
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	closed.append(pts[1])
+	return closed
+
+
+## Fluffy scalloped ellipse: `bumps` round tufts of fur with small notches between them.
+static func _fluff(center: Vector2, radii: Vector2, bumps: int, depth: float, turn: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var per: int = 7
+	var n: int = bumps * per
+	for k: int in n:
+		var a: float = TAU * float(k) / float(n) + turn
+		var f: float = absf(sin(PI * float(k) / float(per)))
+		pts.append(center + Vector2(cos(a) * (radii.x + depth * f), sin(a) * (radii.y + depth * f)))
+	return pts
+
+
+## Lumpy pear: an ellipse with slow bumps, wider at the bottom when `pear` > 0.
+static func _lumpy(center: Vector2, radii: Vector2, seed_f: float, lump: float, pear: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n: int = 40
+	for k: int in n:
+		var a: float = TAU * float(k) / float(n)
+		var bump: float = lump * (sin(a * 3.0 + seed_f * 1.7) * 0.6 + sin(a * 5.0 + seed_f * 0.9) * 0.4)
+		var dir := Vector2(cos(a), sin(a))
+		pts.append(center + Vector2(dir.x * (radii.x + bump) * (1.0 + pear * dir.y), dir.y * (radii.y + bump)))
+	return pts
+
+
+static func _tilted_ellipse(center: Vector2, radii: Vector2, rot: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k: int in 20:
+		var a: float = TAU * float(k) / 20.0
+		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y).rotated(rot))
+	return pts
+
+
+## `parent` with an extra rotation about `pivot` and a nudge, for parts that lag or flop (head, ears, tail).
+static func _pivot(parent: Transform2D, pivot: Vector2, rot: float, nudge: Vector2 = Vector2.ZERO) -> Transform2D:
+	return parent * Transform2D(rot, pivot + nudge) * Transform2D(0.0, -pivot)
+
+
+func _ink_shape(fill_pts: PackedVector2Array, line_pts: PackedVector2Array, fill: Color, width: float) -> void:
+	draw_colored_polygon(fill_pts, fill)
+	draw_polyline(line_pts, Toon.INK, width, true)
+
+
+## Scrunched "ouch" eye: `dir` 1 draws ">", -1 draws "<".
+func _draw_squint(c: Vector2, s: float, dir: float, width: float) -> void:
+	draw_polyline(PackedVector2Array([
+		c + Vector2(-s * dir, -s), c + Vector2(s * dir * 0.7, 0.0), c + Vector2(-s * dir, s)]), Toon.INK, width, true)
+
+
+## Closed eye as an arc: `up` gives a happy "^", otherwise a sleepy "u".
+func _draw_arc_eye(c: Vector2, w: float, up: bool, width: float) -> void:
+	var arc := PackedVector2Array()
+	var k_y: float = -0.6 if up else 0.5
+	for k: int in 9:
+		var a: float = PI * float(k) / 8.0
+		arc.append(c + Vector2(-cos(a) * w, sin(a) * w * k_y))
+	draw_polyline(arc, Toon.INK, width, true)
+
+
 # ---------------------------------------------------------------- hero
 
 func _draw_hero() -> void:
+	if not _art_ready:
+		_build_art()
 	var beat_pulse: float = pow(1.0 - _beat, 3.0)
 	var sy: float = 1.0 - beat_squash * beat_pulse
 	var sxs: float = 1.0 + beat_squash * 0.6 * beat_pulse
 	var hop: float = 0.0
+	var air: float = 0.0
 	if _move_t < 1.0:
-		hop = sin(_move_t * PI) * hop_height
-		var st: float = 0.14 * sin(_move_t * PI)
+		air = sin(_move_t * PI)
+		hop = air * hop_height
+		var st: float = 0.14 * air
 		sy *= 1.0 + st
 		sxs *= 1.0 - st * 0.7
 	if _land > 0.0:
@@ -519,71 +719,132 @@ func _draw_hero() -> void:
 	var x: float = _sx(_hero_x) + swing * lunge_distance - hurt * 16.0 + _shake_off.x
 	var y: float = GROUND_Y - hop + _shake_off.y
 	Toon.draw_shadow(self, Vector2(_sx(_hero_x) + _shake_off.x, GROUND_Y + 4.0), (66.0 - hop) * hero_scale)
-	draw_set_transform(Vector2(x, y), swing * 0.2 - hurt * 0.12, Vector2(sxs, sy) * hero_scale)
+	var xf := Transform2D(swing * 0.2 - hurt * 0.12, Vector2(sxs, sy) * hero_scale, 0.0, Vector2(x, y))
 	var base: Color = Toon.CREAM.lerp(COL_HURT, _hero_flash * 0.8)
 	var dark: Color = Toon.shade(base, 0.28)
 	var blue: Color = Toon.SKY_BLUE.lerp(COL_HURT, _hero_flash * 0.6)
 	var blue_dark: Color = Toon.shade(blue, 0.3)
-	# tail fluff and feet
-	Toon.draw_blob(self, Vector2(-30.0, -22.0), Vector2(10.0, 9.0), blue, Toon.OUTLINE_CHARACTER)
-	var step_k: float = sin(_move_t * PI) * 4.0
-	Toon.draw_blob(self, Vector2(-12.0, -3.0 - step_k), Vector2(11.0, 6.5), blue_dark, Toon.OUTLINE_CHARACTER)
-	Toon.draw_blob(self, Vector2(14.0, -3.0 + step_k * 0.3), Vector2(11.0, 6.5), blue_dark, Toon.OUTLINE_CHARACTER)
-	# ears
-	for ear: Vector2 in [Vector2(-12.0, -57.0), Vector2(14.0, -58.0)]:
-		Toon.draw_blob(self, ear, Vector2(8.5, 12.0), dark, Toon.OUTLINE_CHARACTER)
-		Toon.draw_blob(self, ear + Vector2(0, 2.0), Vector2(4.0, 6.5), blue, 0.0)
-	# back arm and stick
-	_draw_stick(Vector2(-22.0, -26.0), -1.9 + 1.1 * beat_pulse, dark, 0.0)
-	# body
-	Toon.draw_blob(self, Vector2(0, -30.0), Vector2(31.0, 28.0), dark, Toon.OUTLINE_CHARACTER, 1.6, 2)
-	Toon.draw_blob(self, Vector2(-3.0, -33.0), Vector2(26.5, 23.5), base, 0.0, 1.2, 2)
-	# blue tuft on head
-	for k: int in 3:
-		var tp := Vector2(-2.0 + float(k) * 7.0, -58.0 - float(absi(k - 1)) * -2.0)
-		Toon.draw_blob(self, tp, Vector2(4.5, 6.0), blue, 3.0)
-	# face
-	var blink: bool = fposmod(_time, 3.3) < 0.1 or hurt > 0.4
-	Toon.draw_eye(self, Vector2(2.0, -37.0), 7.5, Vector2(0.7, 0.15), blink)
-	Toon.draw_eye(self, Vector2(20.0, -37.0), 7.5, Vector2(0.7, 0.15), blink)
-	draw_circle(Vector2(-6.0, -26.0), 4.0, Color(Toon.RED, 0.35))
-	draw_circle(Vector2(27.0, -26.0), 3.5, Color(Toon.RED, 0.35))
-	var mouth := PackedVector2Array()
-	for k: int in 7:
-		var a: float = PI * float(k) / 6.0
-		mouth.append(Vector2(11.0, -28.0) + Vector2(-cos(a) * 3.5, sin(a) * 2.5 * (1.0 + swing)))
-	draw_polyline(mouth, Toon.INK, 2.2, true)
-	# drum on the belly
-	_draw_drum(Vector2(4.0, -14.0), blue, swing)
-	# front arm and stick
-	_draw_stick(Vector2(24.0, -26.0), -1.1 + 2.1 * swing, base, swing)
+	# pom tail: wags on its own and flicks on the beat
+	draw_set_transform_matrix(_pivot(xf, Vector2(-12.0, -9.0), sin(_time * 5.0) * 0.12 + beat_pulse * 0.25 - air * 0.3))
+	_ink_shape(_hero_pom, _hero_pom_line, blue, 3.5)
+	draw_circle(Vector2(-21.0, -10.0), 2.4, Toon.highlight(blue, 0.45))
+	draw_set_transform_matrix(xf)
+	# feet
+	var step_k: float = air * 4.0
+	Toon.draw_blob(self, Vector2(-9.0, -3.0 - step_k), Vector2(9.0, 5.5), blue_dark, Toon.OUTLINE_CHARACTER)
+	Toon.draw_blob(self, Vector2(11.0, -3.0 + step_k * 0.3), Vector2(9.0, 5.5), blue_dark, Toon.OUTLINE_CHARACTER)
+	# small fluffy body
+	_ink_shape(_hero_body, _hero_body_line, dark, Toon.OUTLINE_CHARACTER)
+	draw_colored_polygon(_hero_body_lit, base)
+	# scarf tail streaming out behind
+	var flap: float = sin(_time * 7.0) * 2.0
+	var lift: float = air * 5.0 + swing * 3.0
+	var tail := PackedVector2Array([
+		Vector2(-19.0, -24.0), Vector2(-30.0, -27.0 - lift + flap), Vector2(-40.0, -30.0 - lift * 1.6 - flap),
+		Vector2(-35.0, -25.0 - lift * 1.3), Vector2(-39.0, -20.0 - lift - flap * 0.6),
+		Vector2(-29.0, -19.0 - lift * 0.6 + flap), Vector2(-19.0, -18.0)])
+	Toon.draw_shape(self, tail, blue, Toon.OUTLINE_PROP)
+	# head: lags the body a little, tilts into strikes and away from hits
+	var head_rot: float = sin(_time * 2.1) * 0.035 + swing * 0.06 - hurt * 0.12
+	var head_xf: Transform2D = _pivot(xf, HERO_HEAD_PIVOT, head_rot, Vector2(0, beat_pulse * 1.5 + _land * 2.0))
+	var flop: float = beat_pulse * 0.16 + air * 0.25 + hurt * 0.5
+	draw_set_transform_matrix(_pivot(head_xf, HERO_EAR_L, -flop))
+	_ink_shape(_hero_ear_l, _hero_ear_l_line, dark, Toon.OUTLINE_CHARACTER)
+	draw_colored_polygon(_hero_ear_l_in, blue)
+	draw_set_transform_matrix(_pivot(head_xf, HERO_EAR_R, flop))
+	_ink_shape(_hero_ear_r, _hero_ear_r_line, dark, Toon.OUTLINE_CHARACTER)
+	draw_colored_polygon(_hero_ear_r_in, blue)
+	draw_set_transform_matrix(head_xf)
+	_ink_shape(_hero_head, _hero_head_line, dark, Toon.OUTLINE_CHARACTER)
+	draw_colored_polygon(_hero_head_lit, base)
+	_ink_shape(_hero_tuft, _hero_tuft_line, blue, Toon.OUTLINE_PROP)
+	_draw_hero_face(hurt, swing)
+	# scarf collar and knot under the chin
+	_ink_shape(_hero_collar, _hero_collar_line, blue, Toon.OUTLINE_PROP)
+	Toon.draw_blob(self, Vector2(-19.0, -21.5), Vector2(4.5, 4.5), blue_dark, Toon.OUTLINE_PROP)
+	draw_set_transform_matrix(xf)
+	# drum slung in front, then both paws and sticks over it
+	_draw_drum(Vector2(10.0, -10.0), maxf(swing, beat_pulse * 0.6))
+	_draw_stick(Vector2(-4.0, -13.0), -0.6 + 0.55 * beat_pulse, 20.0, base, beat_pulse > 0.6)
+	var paw := Vector2(23.0, -16.0)
+	if swing > 0.2:
+		draw_arc(paw, 25.0, -0.9, -0.9 + 1.8 * swing, 10, Color(Toon.CREAM, 0.55 * swing), 3.0, true)
+	_draw_stick(paw, -0.9 + 1.8 * swing, 22.0, base, swing > 0.1)
 	draw_set_transform(_shake_off)
 	if _shield_t > 0.0:
 		_draw_shield(Vector2(_sx(_hero_x) + 6.0, GROUND_Y - 34.0 * hero_scale))
 
 
-func _draw_drum(c: Vector2, strap: Color, hit: float) -> void:
-	var w: float = 15.0
+## Face in head space. Big ink eyes carry the mood: open, blink, determined (fight), ">_<" (hurt), "^_^" (won).
+func _draw_hero_face(hurt: float, swing: float) -> void:
+	var fighting: bool = _state.active_enemy >= 0
+	var happy: bool = _state.step >= _tuning.path_length
+	var blink: bool = fposmod(_time, 3.3) < 0.1
+	if hurt > 0.3:
+		_draw_squint(HERO_EYE_L, 5.5, 1.0, 3.2)
+		_draw_squint(HERO_EYE_R, 5.0, -1.0, 3.2)
+	elif happy:
+		_draw_arc_eye(HERO_EYE_L, 6.5, true, 3.2)
+		_draw_arc_eye(HERO_EYE_R, 5.8, true, 3.2)
+	elif blink:
+		_draw_arc_eye(HERO_EYE_L + Vector2(0, 2.0), 6.5, false, 3.0)
+		_draw_arc_eye(HERO_EYE_R + Vector2(0, 2.0), 5.8, false, 3.0)
+	else:
+		_draw_ink_eye(HERO_EYE_L, Vector2(6.5, 8.5))
+		_draw_ink_eye(HERO_EYE_R, Vector2(5.8, 8.2))
+		if fighting:
+			# determined little brows: inner ends low
+			draw_line(HERO_EYE_L + Vector2(-6.5, -13.0), HERO_EYE_L + Vector2(5.0, -10.0), Toon.INK, 3.2, true)
+			draw_line(HERO_EYE_R + Vector2(-4.5, -10.0), HERO_EYE_R + Vector2(6.0, -13.0), Toon.INK, 3.2, true)
+	# rosy cheeks
+	Toon.draw_blob(self, Vector2(-7.0, -32.0), Vector2(4.5, 3.0), Color(Toon.RED, 0.38), 0.0)
+	Toon.draw_blob(self, Vector2(22.5, -33.0), Vector2(3.2, 2.6), Color(Toon.RED, 0.38), 0.0)
+	# mouth: tiny smile, an "o" when it strikes, a wobbly gasp when hit
+	var m := Vector2(10.0, -32.0)
+	if hurt > 0.3:
+		Toon.draw_blob(self, m + Vector2(0, 1.0), Vector2(3.6, 2.6), Toon.INK, 0.0, 0.8, 3)
+	elif swing > 0.25 or happy:
+		Toon.draw_blob(self, m + Vector2(0, 1.0), Vector2(3.0, 1.6 + 2.4 * maxf(swing, 0.5)), Toon.INK, 0.0)
+		draw_circle(m + Vector2(0, 2.6), 1.4, Toon.RED)
+	else:
+		var mouth := PackedVector2Array()
+		for k: int in 7:
+			var a: float = PI * float(k) / 6.0
+			mouth.append(m + Vector2(-cos(a) * 3.4, sin(a) * 2.4))
+		draw_polyline(mouth, Toon.INK, 2.2, true)
+
+
+## Huge glossy black eye with a big and a small highlight.
+func _draw_ink_eye(c: Vector2, radii: Vector2) -> void:
+	draw_colored_polygon(Toon.ellipse(c, radii, 20), Toon.INK)
+	draw_circle(c + Vector2(-radii.x * 0.3, -radii.y * 0.38), radii.x * 0.36, Toon.CREAM)
+	draw_circle(c + Vector2(radii.x * 0.3, radii.y * 0.42), radii.x * 0.17, Color(Toon.CREAM, 0.85))
+
+
+## Little red barrel drum with a gold rim and cream lacing; the skin dips when struck.
+func _draw_drum(c: Vector2, hit: float) -> void:
 	var body := PackedVector2Array([
-		c + Vector2(-w, -4.0), c + Vector2(w, -4.0), c + Vector2(w - 1.0, 8.0),
-		c + Vector2(0, 11.0), c + Vector2(-w + 1.0, 8.0)])
-	Toon.draw_shape(self, body, Toon.shade(Toon.RED, 0.15), 3.5)
+		c + Vector2(-11.0, -5.0), c + Vector2(11.0, -5.0), c + Vector2(10.0, 6.0),
+		c + Vector2(5.0, 8.5), c + Vector2(-5.0, 8.5), c + Vector2(-10.0, 6.0)])
+	Toon.draw_shape(self, body, Toon.shade(Toon.RED, 0.18), 3.5)
 	var lit := PackedVector2Array([
-		c + Vector2(-w + 3.0, -2.0), c + Vector2(w - 5.0, -2.0), c + Vector2(w - 6.0, 5.0),
-		c + Vector2(-w + 4.0, 5.0)])
+		c + Vector2(-8.5, -2.0), c + Vector2(4.0, -2.0), c + Vector2(3.5, 5.5), c + Vector2(-7.5, 5.5)])
 	draw_colored_polygon(lit, Toon.RED)
-	Toon.draw_blob(self, c + Vector2(0, -4.0), Vector2(w, 5.0 - hit * 1.5), Toon.CREAM, 3.0)
-	draw_line(c + Vector2(-8.0, -1.0), c + Vector2(-3.0, 9.0), strap, 2.0)
-	draw_line(c + Vector2(8.0, -1.0), c + Vector2(3.0, 9.0), strap, 2.0)
+	draw_polyline(PackedVector2Array([
+		c + Vector2(-8.0, 0.5), c + Vector2(-4.5, 5.5), c + Vector2(-1.0, 0.5), c + Vector2(2.5, 5.5),
+		c + Vector2(6.0, 0.5), c + Vector2(8.5, 5.0)]), Toon.CREAM, 1.6, true)
+	Toon.draw_blob(self, c + Vector2(0, -5.0), Vector2(11.5, 4.2 - hit * 0.6), Toon.GOLD, Toon.OUTLINE_PROP)
+	Toon.draw_blob(self, c + Vector2(0, -5.2 + hit * 0.8), Vector2(8.6, 2.6 - hit * 0.5), Toon.CREAM, 0.0)
 
 
-func _draw_stick(shoulder: Vector2, ang: float, arm_color: Color, glow: float) -> void:
-	var tip: Vector2 = shoulder + Vector2.from_angle(ang) * 24.0
-	draw_line(shoulder, tip, Toon.INK, 6.0)
-	draw_line(shoulder, tip, Toon.CANDLE.lerp(Toon.CREAM, 0.3), 2.5)
-	draw_circle(tip, 4.5, Toon.INK)
-	draw_circle(tip, 2.8, Toon.CANDLE if glow < 0.1 else Toon.CREAM)
-	Toon.draw_blob(self, shoulder, Vector2(7.0, 6.5), arm_color, 3.0)
+## A drumstick held in a round paw. `lit` brightens the tip while it is striking.
+func _draw_stick(paw: Vector2, ang: float, length: float, fur: Color, lit: bool) -> void:
+	var tip: Vector2 = paw + Vector2.from_angle(ang) * length
+	draw_line(paw, tip, Toon.INK, 5.5, true)
+	draw_line(paw, tip, Toon.CANDLE.lerp(Toon.CREAM, 0.3), 2.4, true)
+	draw_circle(tip, 4.4, Toon.INK)
+	draw_circle(tip, 2.7, Toon.CREAM if lit else Toon.CANDLE)
+	Toon.draw_blob(self, paw, Vector2(5.2, 4.8), fur, Toon.OUTLINE_PROP)
 
 
 func _draw_shield(c: Vector2) -> void:
@@ -599,6 +860,8 @@ func _draw_shield(c: Vector2) -> void:
 # ---------------------------------------------------------------- enemies
 
 func _draw_enemy(i: int) -> void:
+	if not _art_ready:
+		_build_art()
 	var wx: float = _enemy_x[i]
 	var sx: float = _sx(_enemy_draw_x(i))
 	if sx < -110.0 or sx > SCREEN_W + 110.0:
@@ -618,9 +881,10 @@ func _draw_enemy(i: int) -> void:
 	var sxs: float = 1.0
 	var rot: float = 0.0
 	if asleep:
+		# slumped into a dozing lump, breathing slowly
 		var br: float = sin(_time * 1.7 + float(i) * 1.9)
-		sy = 1.0 + br * 0.035
-		sxs = 1.0 - br * 0.02
+		sy = 0.95 + br * 0.035
+		sxs = 1.03 - br * 0.02
 	else:
 		if moving:
 			hop = sin(_enemy_hop_t[i] * PI) * enemy_hop_height
@@ -648,7 +912,7 @@ func _draw_enemy(i: int) -> void:
 	Toon.draw_shadow(self, Vector2(sx + _shake_off.x, GROUND_Y + 4.0), 78.0 * sc)
 	if sc > 0.01:
 		draw_set_transform(Vector2(x, y - hop), rot, Vector2(sxs, sy) * sc)
-		_draw_beast_body(i, awake, dying, moving or approaching, lunge)
+		_draw_beast_body(i, awake, dying, moving or approaching, lunge, pulse if active else 0.0)
 		draw_set_transform(_shake_off)
 	if dying:
 		_draw_smoke(Vector2(sx, y - 34.0 * enemy_scale), dying_t)
@@ -663,59 +927,137 @@ func _draw_enemy(i: int) -> void:
 		Toon.draw_text(self, Vector2(sx - 62.0 * enemy_scale, ya), "!", 36, Color(Toon.CANDLE, a))
 
 
-func _draw_beast_body(i: int, awake: bool, dying: bool, walking: bool, lunge: float) -> void:
+## One grumpy horned beast in local space (feet at the origin, facing left).
+## Variant by index: colour (red / plum) and build (two horns / snapped horn + unibrow + one fang / bull horns).
+func _draw_beast_body(i: int, awake: bool, dying: bool, walking: bool, lunge: float, fight_pulse: float) -> void:
+	var v: int = i % BEAST_VARIANTS
 	var base: Color = Toon.RED if i % 2 == 0 else COL_BEAST_B
 	base = base.lerp(Toon.CREAM, _enemy_flash[i] * 0.7)
 	var dark: Color = Toon.shade(base, 0.32)
 	var horn: Color = Toon.shade(Toon.CREAM, 0.12)
 	var horn_dark: Color = Toon.shade(Toon.CREAM, 0.4)
 	var wob: float = sin(_time * 11.0 + float(i)) if walking else 0.0
-	# feet
-	Toon.draw_blob(self, Vector2(-17.0, -4.0 - maxf(wob, 0.0) * 3.0), Vector2(12.0, 7.0), dark, Toon.OUTLINE_CHARACTER)
-	Toon.draw_blob(self, Vector2(17.0, -4.0 - maxf(-wob, 0.0) * 3.0), Vector2(12.0, 7.0), dark, Toon.OUTLINE_CHARACTER)
-	# horns
-	var lh := PackedVector2Array([Vector2(-31.0, -56.0), Vector2(-10.0, -66.0), Vector2(-24.0, -84.0)])
-	var rh := PackedVector2Array([Vector2(31.0, -56.0), Vector2(10.0, -66.0), Vector2(24.0, -84.0)])
-	Toon.draw_shape(self, lh, horn, Toon.OUTLINE_CHARACTER)
-	Toon.draw_shape(self, rh, horn_dark, Toon.OUTLINE_CHARACTER)
-	# lumpy body
-	Toon.draw_blob(self, Vector2(-30.0, -48.0), Vector2(10.0, 9.0), dark, Toon.OUTLINE_CHARACTER)
-	Toon.draw_blob(self, Vector2(30.0, -42.0), Vector2(10.0, 11.0), dark, Toon.OUTLINE_CHARACTER)
-	Toon.draw_blob(self, Vector2(0, -34.0), Vector2(37.0, 32.0), dark, Toon.OUTLINE_CHARACTER, 3.0, i + 1)
-	Toon.draw_blob(self, Vector2(-4.0, -38.0), Vector2(31.0, 26.5), base, 0.0, 2.5, i + 1)
-	Toon.draw_blob(self, Vector2(-31.0, -50.0), Vector2(7.0, 6.0), base, 0.0)
-	# belly patch and warts
-	Toon.draw_blob(self, Vector2(-2.0, -20.0), Vector2(14.0, 8.0), Toon.highlight(base, 0.3), 0.0)
-	draw_circle(Vector2(18.0, -58.0), 2.5, dark)
-	draw_circle(Vector2(-22.0, -24.0), 2.0, dark)
-	# face
+	var wag: float = sin(_time * 6.0 + float(i) * 2.1) * 3.0 if awake and not dying else 0.0
+	# pointy tail
+	Toon.draw_shape(self, PackedVector2Array([
+		Vector2(32.0, -16.0), Vector2(47.0, -20.0 + wag), Vector2(35.0, -7.0)]), dark, Toon.OUTLINE_CHARACTER)
+	# feet with two pale toes each
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector2(-16.0 if side < 0.0 else 17.0, -4.0 - maxf(wob * -side, 0.0) * 3.0)
+		Toon.draw_blob(self, foot, Vector2(12.0, 7.0), dark, Toon.OUTLINE_CHARACTER)
+		draw_circle(foot + Vector2(-8.0, 1.5), 2.0, horn)
+		draw_circle(foot + Vector2(-3.5, 3.5), 2.0, horn)
+	# horns: the near (left) one lit, the far one in shade, each with a growth ring
+	_ink_shape(_beast_horn_l[v], _beast_horn_l_line[v], horn, Toon.OUTLINE_CHARACTER)
+	_ink_shape(_beast_horn_r[v], _beast_horn_r_line[v], horn_dark, Toon.OUTLINE_CHARACTER)
+	draw_line(_beast_horn_l[v][1], _beast_horn_l[v][3], horn_dark, 2.5, true)
+	# scruffy mane down the back and a cowlick between the horns
+	_ink_shape(_beast_mane, _beast_mane_line, dark, Toon.OUTLINE_CHARACTER)
+	_ink_shape(_beast_cowlick, _beast_cowlick_line, dark, Toon.OUTLINE_CHARACTER)
+	# lumpy pear body
+	_ink_shape(_beast_body[v], _beast_body_line[v], dark, Toon.OUTLINE_CHARACTER)
+	draw_colored_polygon(_beast_body_lit[v], base)
+	# pale belly patch (the mouth sits on it) and a few freckles on the flank
+	Toon.draw_blob(self, Vector2(-6.0, -16.0), Vector2(16.0, 9.5), Toon.highlight(base, 0.3), 0.0, 1.0, i)
+	draw_circle(Vector2(16.0, -27.0), 3.0, dark)
+	draw_circle(Vector2(21.0, -34.0), 2.2, dark)
+	if v != 0:
+		draw_circle(Vector2(13.0, -20.0), 1.8, dark)
+	# stubby near arm: jabs forward on a lunge
+	Toon.draw_blob(self, Vector2(-33.0 - lunge * 7.0, -20.0 - lunge * 6.0), Vector2(7.5, 6.5), base, Toon.OUTLINE_CHARACTER)
+	_draw_beast_face(i, v, awake, dying, lunge, fight_pulse)
+
+
+## Expressions: asleep (closed arcs, snot bubble), startled (wide eyes), scowling (lidded by heavy brows),
+## hurt (">_<"), defeated (X eyes, tongue out).
+func _draw_beast_face(i: int, v: int, awake: bool, dying: bool, lunge: float, fight_pulse: float) -> void:
 	if dying:
-		for ex: float in [-12.0, 12.0]:
-			var c := Vector2(ex, -40.0)
-			draw_line(c + Vector2(-6, -6), c + Vector2(6, 6), Toon.INK, 4.0)
-			draw_line(c + Vector2(-6, 6), c + Vector2(6, -6), Toon.INK, 4.0)
-		draw_arc(Vector2(0, -22.0), 6.0, 0.2, PI - 0.2, 8, Toon.INK, 3.0, true)
+		for c: Vector2 in [BEAST_EYE_L, BEAST_EYE_R]:
+			draw_line(c + Vector2(-7, -7), c + Vector2(7, 7), Toon.INK, 4.5, true)
+			draw_line(c + Vector2(-7, 7), c + Vector2(7, -7), Toon.INK, 4.5, true)
+		var wavy := PackedVector2Array()
+		for k: int in 9:
+			wavy.append(Vector2(-20.0 + float(k) * 3.0, -18.0 + sin(float(k) * 1.6) * 2.0))
+		draw_polyline(wavy, Toon.INK, 3.0, true)
+		Toon.draw_blob(self, Vector2(-5.0, -13.5), Vector2(4.0, 5.0), Toon.highlight(Toon.RED, 0.45), 2.0)
 		return
 	if not awake:
-		Toon.draw_eye(self, Vector2(-12.0, -41.0), 8.0, Vector2.ZERO, true)
-		Toon.draw_eye(self, Vector2(12.0, -41.0), 8.0, Vector2.ZERO, true)
-		Toon.draw_blob(self, Vector2(0, -26.0), Vector2(3.5, 3.0 + sin(_time * 1.7 + float(i) * 1.9) * 0.8), Toon.INK, 0.0)
+		var br: float = sin(_time * 1.7 + float(i) * 1.9)
+		_draw_arc_eye(BEAST_EYE_L + Vector2(0, 2.0), 8.0, false, 3.2)
+		_draw_arc_eye(BEAST_EYE_R + Vector2(0, 2.0), 7.5, false, 3.2)
+		# grumpy even in its sleep
+		draw_line(Vector2(-29.0, -52.0), Vector2(-13.0, -49.5), Toon.INK, 4.5, true)
+		draw_line(Vector2(13.0, -52.0), Vector2(-3.0, -49.5), Toon.INK, 4.5, true)
+		_draw_beast_mouth(v, 0.0)
+		var r: float = 4.0 + 2.5 * (br * 0.5 + 0.5)
+		var bubble := Vector2(-25.0 - r * 0.3, -23.0 - r * 0.3)
+		draw_circle(bubble, r, Color(Toon.SKY_BLUE, 0.75))
+		draw_arc(bubble, r, 0.0, TAU, 16, Toon.INK, 1.6, true)
+		draw_circle(bubble + Vector2(-r * 0.35, -r * 0.35), r * 0.25, Toon.CREAM)
 		return
-	var look := Vector2(-0.75, 0.25)
-	Toon.draw_eye(self, Vector2(-12.0, -41.0), 7.5, look)
-	Toon.draw_eye(self, Vector2(12.0, -41.0), 7.5, look)
-	var open: float = 1.0 + lunge * 3.0
-	# angry brows: outer ends high, inner ends low
-	draw_line(Vector2(-23.0, -57.0), Vector2(-5.0, -49.0), Toon.INK, 5.5)
-	draw_line(Vector2(23.0, -57.0), Vector2(5.0, -49.0), Toon.INK, 5.5)
-	# grumpy mouth with two fangs
-	var mouth := PackedVector2Array()
+	if _enemy_flash[i] > 0.3:
+		_draw_squint(BEAST_EYE_L, 7.0, 1.0, 4.0)
+		_draw_squint(BEAST_EYE_R, 6.5, -1.0, 4.0)
+		_draw_beast_mouth(v, 1.0)
+		return
+	if _enemy_alert[i] > 0.55:
+		for c: Vector2 in [BEAST_EYE_L, BEAST_EYE_R]:
+			Toon.draw_blob(self, c, Vector2(9.0, 10.5), Toon.CREAM, 2.5)
+			draw_circle(c + Vector2(-2.0, 0.5), 2.6, Toon.INK)
+		Toon.draw_blob(self, Vector2(-8.0, -18.0), Vector2(4.0, 5.0), Toon.INK, 0.0)
+		return
+	# scowl: heavy brows cut straight across the top of the eyes; they clench on the beat in a fight
+	var mid := Vector2(-8.0, -41.5 + fight_pulse * 1.5)
+	var brow_l := Vector2(-31.0, -53.0)
+	var brow_r := Vector2(15.0, -53.0)
+	_draw_scowl_eye(BEAST_EYE_L, Vector2(9.0, 10.0), brow_l, mid)
+	_draw_scowl_eye(BEAST_EYE_R, Vector2(8.5, 10.0), mid, brow_r)
+	if v == 1:
+		draw_polyline(PackedVector2Array([brow_l, mid, brow_r]), Toon.INK, 5.5, true)
+	else:
+		draw_line(brow_l, mid + Vector2(-2.5, -1.2), Toon.INK, 5.5, true)
+		draw_line(brow_r, mid + Vector2(2.5, -1.2), Toon.INK, 5.5, true)
+	_draw_beast_mouth(v, lunge)
+
+
+## Cream eye whose top is sliced off along the brow line b0-b1, with a small pupil glaring down-left.
+func _draw_scowl_eye(c: Vector2, radii: Vector2, b0: Vector2, b1: Vector2) -> void:
+	var pts := PackedVector2Array()
+	for k: int in 22:
+		# start at the bottom so the kept points stay one continuous (convex) run
+		var a: float = PI * 0.5 + TAU * float(k) / 22.0
+		var p: Vector2 = c + Vector2(cos(a) * radii.x, sin(a) * radii.y)
+		var line_y: float = lerpf(b0.y, b1.y, (p.x - b0.x) / (b1.x - b0.x))
+		if p.y >= line_y:
+			pts.append(p)
+	Toon.draw_shape(self, pts, Toon.CREAM, 2.5)
+	var pupil: Vector2 = c + Vector2(-3.0, 2.5)
+	draw_colored_polygon(Toon.ellipse(pupil, Vector2(3.6, 4.4), 14), Toon.INK)
+	draw_circle(pupil + Vector2(-1.2, -1.5), 1.3, Toon.CREAM)
+
+
+## Frown with underbite fangs poking up over the lip. `open` 0..1 drops the jaw into a dark maw (lunge, hurt).
+func _draw_beast_mouth(v: int, open: float) -> void:
+	var m := Vector2(-8.0, -17.0)
+	var d: float = 8.0 * open
+	var gaping: bool = d > 0.6
+	var lip := PackedVector2Array()
 	for k: int in 9:
 		var a: float = PI * float(k) / 8.0
-		mouth.append(Vector2(-1.0, -15.0) + Vector2(cos(a) * 13.0, -sin(a) * 4.0 * open))
-	draw_polyline(mouth, Toon.INK, 3.0, true)
-	Toon.draw_shape(self, PackedVector2Array([Vector2(-13.0, -15.0), Vector2(-8.0, -17.0), Vector2(-10.0, -9.0)]), Toon.CREAM, 1.5)
-	Toon.draw_shape(self, PackedVector2Array([Vector2(7.0, -17.0), Vector2(12.0, -15.0), Vector2(9.5, -9.0)]), Toon.CREAM, 1.5)
+		lip.append(m + Vector2(cos(a) * 12.0, -sin(a) * 3.5))
+	if gaping:
+		for k: int in range(7, 0, -1):
+			var a: float = PI * float(k) / 8.0
+			lip.append(m + Vector2(cos(a) * 12.0, sin(a) * (d * 1.6 - 3.5)))
+		Toon.draw_shape(self, lip, COL_MAW, 3.0)
+	else:
+		draw_polyline(lip, Toon.INK, 3.0, true)
+	var drop := Vector2(0, d * 1.3 if gaping else 0.0)
+	Toon.draw_shape(self, PackedVector2Array([
+		Vector2(-18.5, -18.0) + drop, Vector2(-12.0, -19.6) + drop, Vector2(-15.5, -27.0) + drop]), Toon.CREAM, 2.0)
+	if v != 1:
+		Toon.draw_shape(self, PackedVector2Array([
+			Vector2(-3.0, -19.8) + drop, Vector2(2.5, -18.6) + drop, Vector2(0.0, -25.0) + drop]), Toon.CREAM, 2.0)
 
 
 func _draw_zs(p: Vector2, i: int) -> void:
