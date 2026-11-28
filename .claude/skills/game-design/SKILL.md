@@ -1,6 +1,6 @@
 ---
 name: game-design
-description: Turns a game idea into something buildable and keeps it fun and in scope - a one-page design doc in docs/, a core loop, a vertical-slice plan cut into small playable steps, tuning tables with defaults and ranges, game-feel passes (coyote time, input buffering, hit-stop, screen shake, easing), balance checks and playtest notes. Use whenever the user pitches or changes a game idea, mechanic, level, enemy, progression or economy; asks "what should I build next", "is this fun", "make it feel better", "it's too hard/easy"; or before implementing a feature nobody has specified yet. Complements godot-dev, which writes and verifies the Godot code; this skill decides what to build and with which numbers.
+description: Turns a game idea into something buildable and keeps it fun and in scope - a one-page design doc in docs/, a core loop, a vertical-slice plan cut into small playable steps, tuning tables with defaults and ranges, game-feel passes (coyote time, input buffering, hit-stop, screen shake, easing), balance checks and playtest notes. Use whenever the user pitches or changes a game idea, mechanic, level, enemy, progression or economy; asks "what should I build next", "is this fun", "make it feel better", "it's too hard/easy"; or before implementing a feature nobody has specified yet. Complements godot-dev, which writes and verifies the Godot code, and game-assets, which makes the art and audio; this skill decides what to build and with which numbers.
 ---
 
 # Game design
@@ -38,7 +38,7 @@ Write a short spec in `docs/features/<name>.md` (or a section of `gdd.md` if it'
 - One new mechanic at a time; finish (playable, verified) before starting another.
 - When the user adds ideas mid-build, put them in an "Ideas / later" list in `docs/roadmap.md` instead of building them, unless they replace something.
 - Prefer depth over breadth: a second use of an existing mechanic beats a new mechanic.
-- Placeholder art (colored rectangles, `ColorRect`, `Polygon2D`, built-in fonts) until the loop is fun. Don't block on assets.
+- Placeholder art (colored rectangles, `ColorRect`, `Polygon2D`, primitive meshes, built-in fonts) until the loop is fun. Don't block on assets; when real art is due, use the `game-assets` skill.
 - If the slice isn't fun with placeholders, fix the design, not the polish.
 
 ## Making it feel good
