@@ -36,6 +36,7 @@ Claude Code loads these automatically when working in this repo:
   - `inspect_model.py`: reports a model's triangle count, size and origin, and renders a preview PNG. It needs Blender.
 
   Credit any third-party asset in `CREDITS.md`.
+- **`communication`**: makes Claude ask short, specific questions when a request is ambiguous or a matter of taste, instead of guessing. When a visual request is vague, it asks you for samples (screenshots, sketches, reference images, or names of games). Put reference images in `docs/references/` or paste them into the chat.
 
 ## Run
 
