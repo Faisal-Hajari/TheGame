@@ -11,6 +11,9 @@ func _initialize() -> void:
 	_test_misses_that_dont_matter()
 	_test_reaching_flag_wins()
 	_test_time_up_loses_once()
+	_test_enemy_approaches_on_beats()
+	_test_enemies_freeze_during_fight_and_dont_stack()
+	_test_choice_outcomes()
 	_test_chart()
 	print("test_rules done, failures: ", _failures)
 	quit(1 if _failures > 0 else 0)
@@ -28,7 +31,9 @@ func _tuning() -> BeatTuning:
 	t.enemy_steps = PackedInt32Array([4])
 	t.enemy_hp = 2
 	t.hero_max_hp = 2
-	t.enemy_pattern = PackedStringArray(["attack", "block"])
+	t.enemy_pattern = PackedStringArray(["attack", "block", "choice"])
+	t.aggro_range = 3
+	t.enemy_walk_beats = 2
 	return t
 
 
@@ -41,15 +46,16 @@ func _test_travel_steps_and_engages_enemy() -> void:
 	var state := RunState.new(_tuning())
 	var engaged: Array[int] = []
 	state.engaged.connect(func(e: int) -> void: engaged.append(e))
-	_check(state.next_kind() == RunState.Kind.TRAVEL, "travel notes before any enemy")
+	_check(state.next_kinds() == [RunState.Kind.TRAVEL], "travel notes before any enemy")
 	_walk(state, 3)
 	_check(state.step == 3, "3 travel hits = step 3, got %d" % state.step)
 	_check(engaged == [0], "engages enemy one step before it, got %s" % str(engaged))
 	_walk(state, 2)
 	_check(state.step == 3, "travel is blocked while engaged, got %d" % state.step)
-	_check(state.next_kind() == RunState.Kind.ATTACK, "pattern starts with attack")
-	_check(state.next_kind() == RunState.Kind.BLOCK, "pattern then block")
-	_check(state.next_kind() == RunState.Kind.ATTACK, "pattern repeats")
+	_check(state.next_kinds() == [RunState.Kind.ATTACK], "pattern starts with attack")
+	_check(state.next_kinds() == [RunState.Kind.BLOCK], "pattern then block")
+	_check(state.next_kinds() == [RunState.Kind.ATTACK, RunState.Kind.BLOCK], "choice gives attack + block")
+	_check(state.next_kinds() == [RunState.Kind.ATTACK], "pattern repeats")
 
 
 func _test_attack_defeats_enemy_and_resumes_travel() -> void:
@@ -61,7 +67,7 @@ func _test_attack_defeats_enemy_and_resumes_travel() -> void:
 	_check(state.enemy_hp[0] == 1, "attack hit removes 1 enemy hp")
 	state.resolve(RunState.Kind.ATTACK, true)
 	_check(defeated == [0] and state.active_enemy == -1, "enemy defeated at 0 hp")
-	_check(state.next_kind() == RunState.Kind.TRAVEL, "travel notes resume")
+	_check(state.next_kinds() == [RunState.Kind.TRAVEL], "travel notes resume")
 	_walk(state, 1)
 	_check(state.step == 4, "hero walks onto the defeated enemy's step")
 
@@ -110,6 +116,70 @@ func _test_time_up_loses_once() -> void:
 	state.time_up()
 	state.time_up()
 	_check(reasons == ["Out of time"], "time_up loses exactly once, got %s" % str(reasons))
+
+
+func _beats(state: RunState, n: int) -> void:
+	for i: int in n:
+		state.on_beat()
+
+
+func _test_enemy_approaches_on_beats() -> void:
+	var state := RunState.new(_tuning())   # enemy at 4, aggro 3, walks every 2 beats
+	var moves: Array[int] = []
+	var engaged: Array[int] = []
+	state.enemy_moved.connect(func(_e: int, p: int) -> void: moves.append(p))
+	state.engaged.connect(func(e: int) -> void: engaged.append(e))
+	_check(not state.is_enemy_approaching(0), "enemy 4 steps away is outside aggro 3")
+	_beats(state, 4)
+	_check(moves.is_empty(), "no movement out of range, got %s" % str(moves))
+	_walk(state, 1)   # hero 1, enemy 4 -> 3 away
+	_check(state.is_enemy_approaching(0), "enemy now in range")
+	_beats(state, 1)
+	_check(moves.is_empty(), "moves only every 2nd beat")
+	_beats(state, 1)
+	_check(moves == [3], "enemy steps to 3, got %s" % str(moves))
+	_check(engaged == [], "not adjacent yet")
+	_beats(state, 2)
+	_check(moves == [3, 2] and engaged == [0], "enemy walks up to hero and engages, moves=%s" % str(moves))
+	_walk(state, 3)
+	_check(state.step == 1, "hero can't walk through an engaged enemy")
+
+
+func _test_enemies_freeze_during_fight_and_dont_stack() -> void:
+	var t := _tuning()
+	t.enemy_steps = PackedInt32Array([3, 4])
+	t.aggro_range = 5
+	var state := RunState.new(t)
+	_walk(state, 1)   # hero 1, enemy0 at 3, enemy1 at 4
+	_beats(state, 2)  # enemy0 -> 2 (adjacent, engages); enemy1 can't enter 3? it can, 3 is now free
+	_check(state.active_enemy == 0, "nearest enemy engages")
+	var before: Array[int] = state.enemy_pos.duplicate()
+	_beats(state, 6)
+	_check(state.enemy_pos == before, "everyone freezes during a fight")
+	for i: int in state.enemy_pos.size():
+		for j: int in range(i + 1, state.enemy_pos.size()):
+			_check(state.enemy_pos[i] != state.enemy_pos[j], "two enemies never share a step")
+
+
+func _test_choice_outcomes() -> void:
+	# Pick attack: enemy -1, and the unpicked block hurts.
+	var state := RunState.new(_tuning())
+	_walk(state, 3)
+	state.resolve(RunState.Kind.ATTACK, true)
+	state.resolve(RunState.Kind.BLOCK, false)
+	_check(state.enemy_hp[0] == 1 and state.hero_hp == 1, "attack pick trades a hit")
+	# Pick block: nothing changes.
+	state = RunState.new(_tuning())
+	_walk(state, 3)
+	state.resolve(RunState.Kind.ATTACK, false)
+	state.resolve(RunState.Kind.BLOCK, true)
+	_check(state.enemy_hp[0] == 2 and state.hero_hp == 2, "block pick is safe")
+	# Both: damage without taking a hit.
+	state = RunState.new(_tuning())
+	_walk(state, 3)
+	state.resolve(RunState.Kind.ATTACK, true)
+	state.resolve(RunState.Kind.BLOCK, true)
+	_check(state.enemy_hp[0] == 1 and state.hero_hp == 2, "hitting both is best")
 
 
 func _test_chart() -> void:

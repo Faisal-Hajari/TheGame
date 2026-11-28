@@ -28,8 +28,15 @@ extends Resource
 ## Step index each enemy stands on; the hero stops one step before it.
 @export var enemy_steps: PackedInt32Array = PackedInt32Array([10, 20, 30])
 @export var enemy_hp: int = 3
-## Repeating note sequence during an encounter: "attack" or "block".
-@export var enemy_pattern: PackedStringArray = PackedStringArray(["attack", "attack", "block", "attack", "block", "block"])
+## Repeating note sequence during a fight: "attack", "block", or "choice"
+## (an attack and a block target on the same beat, far apart).
+@export var enemy_pattern: PackedStringArray = PackedStringArray(["attack", "block", "choice", "attack", "choice", "block"])
+## Enemies within this many steps of the hero walk toward it.
+@export var aggro_range: int = 6
+## An approaching enemy moves one step every this many beats.
+@export var enemy_walk_beats: int = 2
+## Minimum distance between the two targets of a choice beat (px).
+@export var choice_min_distance: float = 640.0
 ## Pixels per road step in the path view.
 @export var step_px: float = 64.0
 

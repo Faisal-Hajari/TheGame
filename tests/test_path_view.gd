@@ -28,6 +28,7 @@ func _test_full_run() -> void:
 	view.on_stepped(1)  # handlers before reset() are ignored
 	view.reset(state, tuning)
 	state.stepped.connect(view.on_stepped)
+	state.enemy_moved.connect(view.on_enemy_moved)
 	state.engaged.connect(view.on_engaged)
 	state.enemy_damaged.connect(view.on_enemy_damaged)
 	state.enemy_defeated.connect(view.on_enemy_defeated)
@@ -35,8 +36,18 @@ func _test_full_run() -> void:
 	state.blocked.connect(view.on_blocked)
 	state.won.connect(func() -> void: _won = true)
 	await process_frame
-	for i: int in 9:
+	view.on_enemy_moved(99, 3)  # bad indices are ignored
+	view.on_enemy_damaged(-1, 0)
+	for i: int in 4:
 		state.resolve(RunState.Kind.TRAVEL, true)
+		await process_frame
+	var t: float = 0.0
+	var guard0: int = 0
+	while state.active_enemy < 0 and guard0 < 100:
+		guard0 += 1
+		t += 0.25
+		view.set_song_time(t, 120.0)
+		state.on_beat()  # enemy walks up and engages
 		await process_frame
 	_check(state.active_enemy == 0, "enemy 0 should be engaged, active=%d" % state.active_enemy)
 	state.resolve(RunState.Kind.BLOCK, false)
@@ -53,6 +64,8 @@ func _test_full_run() -> void:
 	var guard: int = 0
 	while not state.finished and guard < 200:
 		guard += 1
+		t += 0.1
+		view.set_song_time(t, 120.0)
 		if state.active_enemy >= 0:
 			state.resolve(RunState.Kind.ATTACK, true)
 		else:

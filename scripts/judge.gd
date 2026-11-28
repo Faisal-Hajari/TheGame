@@ -32,9 +32,9 @@ static func grade_text(g: Grade) -> String:
 static func grade_color(g: Grade) -> Color:
 	match g:
 		Grade.PERFECT:
-			return Color(1.0, 0.9, 0.3)
+			return Toon.CANDLE
 		Grade.GOOD:
-			return Color(0.5, 0.9, 1.0)
+			return Toon.SKY_BLUE
 		Grade.MISS:
-			return Color(1.0, 0.4, 0.4)
+			return Toon.RED.lerp(Toon.CREAM, 0.15)
 	return Color.WHITE

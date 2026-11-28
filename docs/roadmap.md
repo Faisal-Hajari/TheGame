@@ -7,7 +7,9 @@
 4. [x] Basic enemy: encounter, attack/block notes, hero HP, lose state.
 5. [x] Title, result screen, one-click retry, score/combo.
 6. [ ] Playtest with a human; tune windows, density, path length (record in playtests.md).
-7. [ ] Latency calibration.
+7. [x] Approaching enemies + choice beats (docs/features/choice-fights.md).
+8. [x] Storybook visual pass (docs/art-direction.md): characters, stage, targets, HUD, hit bursts.
+9. [ ] Latency calibration.
 
 ## Ideas / later
 See "Ideas / later" in gdd.md.

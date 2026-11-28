@@ -18,3 +18,9 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Reference images are screenshots of other games: keep them local, not in the public repo
+docs/references/*.png
+docs/references/*.jpg
+docs/references/*.jpeg
+docs/references/*.webp
