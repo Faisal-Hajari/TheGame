@@ -1,0 +1,29 @@
+{
+  "skill_name": "game-assets",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Replace the coin's placeholder mesh with a proper low-poly coin model.",
+      "expected_output": "Reads or writes docs/art-direction.md first; builds the coin with a headless Blender script saved under assets/models/src/ (metres, origin at bottom-centre or centre as specified, applied transforms, palette materials, few segments), exports .glb, runs inspect_model.py and reads the preview PNG, then uses it in the coin scene and verifies in game with godot-dev's verify and capture scripts.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "My pixel art sprites look blurry in the game.",
+      "expected_output": "Sets rendering/textures/canvas_textures/default_texture_filter=0 (Nearest) or the node's texture_filter to TEXTURE_FILTER_NEAREST (enum, not raw number), checks stretch mode/integer scaling, no mipmaps or VRAM compression, and non-integer scaling of sprites; verifies with a capture.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Make a 4-frame 16x16 slime idle animation for the enemy and hook it up.",
+      "expected_output": "Draws frames in code with palette colours and hard alpha, feet at the same pixel every frame, packs them with sprite_tool.py sheet, lints with sprite_tool.py check and looks at the x8 preview, builds SpriteFrames/AnimatedSprite2D (or hframes) at a slow idle fps, and verifies in game.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Can we just grab some character models from a game we like and use them?",
+      "expected_output": "Declines copying assets from existing games; offers CC0 sources (Kenney, Quaternius) with license checks and a CREDITS.md entry, or making original ones.",
+      "files": []
+    }
+  ]
+}
