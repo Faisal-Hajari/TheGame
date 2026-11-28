@@ -23,3 +23,18 @@ A game built with [Godot Engine](https://godotengine.org/) 4.7 (GDScript).
 ```
 godot --path .
 ```
+
+## The game
+
+A short 3D platformer: hop across the platforms, ride the pink moving
+platform, collect the 8 coins, and touch the green flag to win.
+
+| Action  | Keyboard / mouse        | Gamepad      |
+|---------|-------------------------|--------------|
+| Move    | WASD or arrow keys      | Left stick   |
+| Jump    | Space (hold for higher) | A / Cross    |
+| Camera  | Mouse, or Q / E         | Right stick  |
+| Restart | R                       | Start        |
+| Free mouse | Esc (click to recapture) |           |
+
+Falling off the level respawns you at the start.
